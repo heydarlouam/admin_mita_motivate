@@ -802,7 +802,9 @@ class _CatalogPageState extends State<CatalogPage> {
               uploadingAudio = true;
               uploadProgress = 0;
               uploadSentBytes = 0;
-              uploadTotalBytes = audio!.size;
+              // The Supabase Storage SDK does not expose browser upload progress.
+              // Keep the indicator indeterminate until the server confirms success.
+              uploadTotalBytes = 0;
             });
           }
           if (row == null) {
@@ -833,36 +835,20 @@ class _CatalogPageState extends State<CatalogPage> {
             final safeName = audio!.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
             final path = id + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '_' + safeName;
 
-            final accessToken = db.auth.currentSession?.accessToken;
-            if (accessToken == null || accessToken.isEmpty) {
-              throw Exception('نشست ورود منقضی شده است. دوباره وارد پنل شوید.');
-            }
-            final encodedPath = path.split('/').map(Uri.encodeComponent).join('/');
-            await Dio().post<void>(
-              '$projectUrl/storage/v1/object/private-audio/$encodedPath',
-              data: bytes,
-              options: Options(
-                headers: {
-                  'apikey': publishableKey,
-                  'Authorization': 'Bearer $accessToken',
-                  'Content-Type': mime,
-                  'x-upsert': 'false',
-                },
-                responseType: ResponseType.json,
-                contentType: mime,
-              ),
-              onSendProgress: (sent, total) {
-                if (!mounted) return;
-                setState(() {
-                  uploadSentBytes = sent;
-                  uploadTotalBytes = total > 0 ? total : bytes.length;
-                  uploadProgress = uploadTotalBytes > 0
-                      ? (sent / uploadTotalBytes).clamp(0.0, 1.0)
-                      : 0.0;
-                });
-              },
+            // Use Supabase's Storage client instead of a hand-built REST request.
+            // The SDK handles auth, URL encoding and browser-specific transport/CORS.
+            await db.storage.from('private-audio').uploadBinary(
+              path,
+              bytes,
+              fileOptions: FileOptions(contentType: mime, upsert: false),
             );
-            if (mounted) setState(() => uploadProgress = 1.0);
+            if (mounted) {
+              setState(() {
+                uploadSentBytes = bytes.length;
+                uploadTotalBytes = bytes.length;
+                uploadProgress = 1.0;
+              });
+            }
             uploadedPath = path;
 
             final existingAssets = (await db
