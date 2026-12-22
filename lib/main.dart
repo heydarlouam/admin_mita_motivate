@@ -728,7 +728,7 @@ class _CatalogPageState extends State<CatalogPage> {
                     const Icon(Icons.cloud_upload_outlined, color: Color(0xFF6657D9), size: 19),
                     const SizedBox(width: 7),
                     const Expanded(child: Text('در حال آپلود فایل صوتی به فضای ذخیره‌سازی...', style: TextStyle(fontWeight: FontWeight.w700))),
-                    Text((uploadProgress * 100).round().toString() + '%', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF6657D9))),
+                    Text(uploadTotalBytes > 0 ? (uploadProgress * 100).round().toString() + '%' : 'در حال ارسال', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF6657D9))),
                   ]),
                   const SizedBox(height: 8),
                   LinearProgressIndicator(value: uploadTotalBytes > 0 ? uploadProgress : null, minHeight: 8, borderRadius: BorderRadius.circular(8)),
