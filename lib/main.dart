@@ -324,11 +324,11 @@ Future<String?> _chooseCatalogIcon(BuildContext context, String? current) {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext, ''), child: const Text('حذف انتخاب')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext, '__clear__'), child: const Text('حذف انتخاب')),
         TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('بستن')),
       ],
     ),
-  ).then((value) => value == '' ? null : value);
+  ).then((value) => value);
 }
 
 Widget _catalogIconField(String? value, VoidCallback onPressed) => OutlinedButton.icon(
@@ -432,7 +432,7 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
       content: SizedBox(width: 470, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         _Field(title,'عنوان'), const SizedBox(height: 9), _Field(slug,'شناسه انگلیسی (slug)',ltr:true),
         const SizedBox(height: 9), _Field(desc,'توضیحات',lines:2), const SizedBox(height: 9),
-        _catalogIconField(iconKey, () async { final picked = await _chooseCatalogIcon(c, iconKey); if (picked != null) setD(() => iconKey = picked); }), const SizedBox(height: 9),
+        _catalogIconField(iconKey, () async { final picked = await _chooseCatalogIcon(c, iconKey); if (picked != null) setD(() => iconKey = picked == '__clear__' ? null : picked); }), const SizedBox(height: 9),
         _Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
         SwitchListTile(value: published, onChanged: (v) => setD(() => published = v), title: const Text('انتشار در اپ')),
       ]))),
