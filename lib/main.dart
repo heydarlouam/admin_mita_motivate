@@ -487,7 +487,7 @@ class _ProductsPageState extends State<ProductsPage>{
         const SizedBox(height:9),_Field(price,'قیمت نمایشی',ltr:true),const SizedBox(height:9),_Field(currency,'واحد پول',ltr:true),const SizedBox(height:9),_Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
         if(type=='bundle')...[
           const SizedBox(height:14),const Align(alignment:Alignment.centerRight,child:Text('محتوای داخل بسته',style:TextStyle(fontWeight:FontWeight.w800))),
-          ...content.map((x)=>CheckboxListTile(dense:true,value:selected.contains(x['id'].toString()),title:Text(x['title'].toString()),subtitle:Text(_type(x['content_type'])),onChanged:(v){setD((){if(v==true){selected.add(x['id'].toString());}else{selected.remove(x['id'].toString());}});}),
+          ...content.map((x)=>CheckboxListTile(dense:true,value:selected.contains(x['id'].toString()),title:Text(x['title'].toString()),subtitle:Text(_type(x['content_type'])),onChanged:(v){setD((){if(v==true){selected.add(x['id'].toString());}else{selected.remove(x['id'].toString());}});})),
         ],
         SwitchListTile(value:active,onChanged:(v)=>setD(()=>active=v),title:const Text('فعال برای فروش')),
       ]))),
@@ -518,7 +518,7 @@ class _UsersPageState extends State<UsersPage>{
   Future<List<Map<String,dynamic>>> load()async=>(await Supabase.instance.client.rpc('admin_list_users')).cast<Map<String,dynamic>>();
   @override Widget build(BuildContext context)=>_Frame(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Row(children:[Expanded(child:Text('کاربران',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:()=>setState(()=>future=load()),icon:const Icon(Icons.refresh))]),
-    FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());if(s.hasError)return _Error(_error(s.error));return _Card(child:Column(children:s.data!.map((u)=>_RowItem(title:u['display_name']?.toString().trim().isNotEmpty==true?u['display_name'].toString():'کاربر بدون نام',subtitle:(u['email']??'بدون ایمیل').toString()+' • XP: '+(u['xp_total']??0).toString()+' • هدف روزانه: '+(u['daily_goal']??3).toString()+' • '+(u['role']??'user').toString()+' • '+_date(u['created_at']),status:'کاربر',edit:()=>showDialog<void>(context:context,builder:(dc)=>AlertDialog(title:const Text('شناسه کاربر'),content:SelectableText(u['id'].toString()),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('بستن'))])))).toList());}),
+    FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());if(s.hasError)return _Error(_error(s.error));return _Card(child:Column(children:s.data!.map((u)=>_RowItem(title:u['display_name']?.toString().trim().isNotEmpty==true?u['display_name'].toString():'کاربر بدون نام',subtitle:(u['email']??'بدون ایمیل').toString()+' • XP: '+(u['xp_total']??0).toString()+' • هدف روزانه: '+(u['daily_goal']??3).toString()+' • '+(u['role']??'user').toString()+' • '+_date(u['created_at']),status:'کاربر',edit:()=>showDialog<void>(context:context,builder:(dc)=>AlertDialog(title:const Text('شناسه کاربر'),content:SelectableText(u['id'].toString()),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('بستن'))])))).toList()));}),
   ]));
 }
 class OrdersPage extends StatefulWidget{const OrdersPage({super.key});@override State<OrdersPage> createState()=>_OrdersPageState();}
