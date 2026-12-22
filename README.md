@@ -1,2 +1,40 @@
-# admin_mita_motivate
-mita motivate admin by TM
+# Mita Admin Console
+
+Flutter Web administration console for the Mita Motivate application.
+
+## Features
+- Supabase email/password sign-in with a database-backed administrator role gate.
+- Responsive Persian RTL dashboard.
+- Overview metrics for users, categories, content, products, orders and active subscriptions.
+- Category and subcategory management.
+- Content management for quotes, mantras, audio and meditation entries.
+- Upload audio files to the private `private-audio` Storage bucket and register metadata in `audio_assets`.
+- Product and bundle management, including content-to-product assignments.
+- Read-only user, order, subscription and Myket transaction views.
+
+## Configuration
+This app uses the same Supabase project as `mita_motivate`. Override the public project settings for another environment with:
+
+```bash
+flutter run -d chrome --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+Never put a Supabase service-role or secret key in this application.
+
+## Required database setup
+The app expects the existing `private.user_roles` table and `private.is_admin()` function. It also expects admin-only SELECT policies and the public `admin_is_current_user()` RPC.
+
+1. In the **mita_motivate** repository, create a migration using `supabase migration new admin_dashboard_access`.
+2. Copy [docs/admin-access-migration.sql](docs/admin-access-migration.sql) into the generated migration file.
+3. Apply and verify the migration using the normal Supabase migration workflow for the app project.
+4. Separately promote the intended administrator in the Supabase SQL Editor. Use the commented role-assignment statement at the bottom of the SQL file after replacing its placeholder with the approved administrator email. Do not grant the role to an unverified account.
+
+The migration adds admin-only read policies while preserving existing end-user RLS policies. Content and product mutations use existing admin-only policies. Purchase, order, transaction, subscription and entitlement records remain read-only in this client; purchase verification must stay server-managed.
+
+## Run
+```bash
+flutter pub get
+flutter run -d chrome
+```
+
+The app refuses access if the admin RPC is unavailable or the signed-in user is not an administrator. This UI gate complements database RLS; it does not replace it.
