@@ -424,7 +424,7 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
     final title = TextEditingController(text: row?['title']?.toString() ?? '');
     final slug = TextEditingController(text: row?['slug']?.toString() ?? '');
     final desc = TextEditingController(text: row?['description']?.toString() ?? '');
-    var iconKey = row?['icon_key']?.toString() ?? 'self_improvement';
+    String? iconKey = row?['icon_key']?.toString() ?? 'self_improvement';
     final order = TextEditingController(text: (row?['display_order'] ?? 0).toString());
     var published = row?['is_published'] == true;
     final ok = await showDialog<bool>(context: context, builder: (dc) => StatefulBuilder(builder: (c, setD) => AlertDialog(
