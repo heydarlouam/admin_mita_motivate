@@ -553,6 +553,10 @@ class _CatalogPageState extends State<CatalogPage> {
     var detectedDurationSeconds = currentDuration;
     var durationIsExact = currentDuration != null;
     var detectingAudio = false;
+    var uploadingAudio = false;
+    var uploadProgress = 0.0;
+    var uploadSentBytes = 0;
+    var uploadTotalBytes = 0;
     String? audioDurationError;
 
     var iconKey = row?['icon_key']?.toString();
@@ -650,7 +654,7 @@ class _CatalogPageState extends State<CatalogPage> {
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
-                    onPressed: detectingAudio ? null : () async {
+                    onPressed: detectingAudio || uploadingAudio ? null : () async {
                       try {
                         final result = await FilePicker.platform.pickFiles(
                           type: FileType.custom,
@@ -717,7 +721,25 @@ class _CatalogPageState extends State<CatalogPage> {
                       ],
                     ),
                   ],
-                  if (audioDurationError != null) ...[
+                  if (uploadingAudio) ...[
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    const Icon(Icons.cloud_upload_outlined, color: Color(0xFF6657D9), size: 19),
+                    const SizedBox(width: 7),
+                    const Expanded(child: Text('در حال آپلود فایل صوتی به فضای ذخیره‌سازی...', style: TextStyle(fontWeight: FontWeight.w700))),
+                    Text((uploadProgress * 100).round().toString() + '%', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF6657D9))),
+                  ]),
+                  const SizedBox(height: 8),
+                  LinearProgressIndicator(value: uploadTotalBytes > 0 ? uploadProgress : null, minHeight: 8, borderRadius: BorderRadius.circular(8)),
+                  const SizedBox(height: 5),
+                  Text(
+                    uploadTotalBytes > 0
+                      ? _formatFileSize(uploadSentBytes) + ' از ' + _formatFileSize(uploadTotalBytes)
+                      : 'در حال برقراری ارتباط...',
+                    style: const TextStyle(fontSize: 11, color: Color(0xFF858A99)),
+                  ),
+                ],
+                if (audioDurationError != null) ...[
                     const SizedBox(height: 8),
                     Text(audioDurationError!, style: TextStyle(color: Colors.red.shade700, fontSize: 12)),
                   ],
@@ -738,7 +760,7 @@ class _CatalogPageState extends State<CatalogPage> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('انصراف')),
-            FilledButton(onPressed: detectingAudio ? null : () => Navigator.pop(dc, true), child: const Text('ذخیره محتوا')),
+            FilledButton(onPressed: detectingAudio || uploadingAudio ? null : () => Navigator.pop(dc, true), child: const Text('ذخیره محتوا')),
           ],
         );
       }),
@@ -774,6 +796,14 @@ class _CatalogPageState extends State<CatalogPage> {
         Map<String, dynamic>? rollbackData;
 
         try {
+          if (audio != null && mounted) {
+            setState(() {
+              uploadingAudio = true;
+              uploadProgress = 0;
+              uploadSentBytes = 0;
+              uploadTotalBytes = audio!.size;
+            });
+          }
           if (row == null) {
             final inserted = await db.from('content_items').insert(data).select('id').single();
             id = inserted['id'].toString();
@@ -806,7 +836,18 @@ class _CatalogPageState extends State<CatalogPage> {
               path,
               bytes,
               fileOptions: FileOptions(contentType: mime, upsert: false),
+              onProgress: (sent, total) {
+                if (!mounted) return;
+                setState(() {
+                  uploadSentBytes = sent;
+                  uploadTotalBytes = total ?? bytes.length;
+                  uploadProgress = uploadTotalBytes > 0
+                      ? (sent / uploadTotalBytes).clamp(0.0, 1.0)
+                      : 0.0;
+                });
+              },
             );
+            if (mounted) setState(() => uploadProgress = 1.0);
             uploadedPath = path;
 
             final existingAssets = (await db
@@ -845,7 +886,8 @@ class _CatalogPageState extends State<CatalogPage> {
           }
 
           await refresh();
-          message(audio != null ? 'محتوا و فایل صوتی با موفقیت ذخیره شدند.' : 'محتوا با موفقیت ذخیره شد.');
+          if (mounted) setState(() => uploadingAudio = false);
+          message(audio != null ? 'آپلود فایل صوتی ۱۰۰٪ تکمیل شد و اطلاعات آن ذخیره شد.' : 'محتوا با موفقیت ذخیره شد.');
         } catch (error) {
           if (uploadedPath != null) {
             try { await db.storage.from('private-audio').remove([uploadedPath]); } catch (_) {}
@@ -855,6 +897,7 @@ class _CatalogPageState extends State<CatalogPage> {
           } else if (contentUpdated && id != null && rollbackData != null && rollbackData.isNotEmpty) {
             try { await db.from('content_items').update(rollbackData).eq('id', id); } catch (_) {}
           }
+          if (mounted) setState(() => uploadingAudio = false);
           message(_error(error), true);
         }
       }
