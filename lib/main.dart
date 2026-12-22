@@ -487,7 +487,7 @@ class _ProductsPageState extends State<ProductsPage>{
         const SizedBox(height:9),_Field(price,'قیمت نمایشی',ltr:true),const SizedBox(height:9),_Field(currency,'واحد پول',ltr:true),const SizedBox(height:9),_Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
         if(type=='bundle')...[
           const SizedBox(height:14),const Align(alignment:Alignment.centerRight,child:Text('محتوای داخل بسته',style:TextStyle(fontWeight:FontWeight.w800))),
-          ...content.map((x)=>CheckboxListTile(dense:true,value:selected.contains(x['id'].toString()),title:Text(x['title'].toString()),subtitle:Text(_type(x['content_type'])),onChanged:(v)=>setD(()=>{if(v==true){selected.add(x['id'].toString());}else{selected.remove(x['id'].toString());}}))),
+          ...content.map((x)=>CheckboxListTile(dense:true,value:selected.contains(x['id'].toString()),title:Text(x['title'].toString()),subtitle:Text(_type(x['content_type'])),onChanged:(v){setD((){if(v==true){selected.add(x['id'].toString());}else{selected.remove(x['id'].toString());}});}),
         ],
         SwitchListTile(value:active,onChanged:(v)=>setD(()=>active=v),title:const Text('فعال برای فروش')),
       ]))),
