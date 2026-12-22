@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:file_picker/file_picker.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -476,6 +477,7 @@ class _ProductsPageState extends State<ProductsPage>{
     var type=row?['product_type']?.toString()??'bundle';var period=row?['billing_period']?.toString()??'month';var active=row?['is_active']!=false;
     final selected=<String>{};
     if(row!=null){try{final links=await Supabase.instance.client.from('product_items').select('content_item_id').eq('product_id',row['id']);selected.addAll((links as List).map((x)=>x['content_item_id'].toString()));}catch(_){}}
+    if (!mounted) return;
     final ok=await showDialog<bool>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,setD)=>AlertDialog(
       title:Text(row==null?'محصول جدید':'ویرایش محصول'),
       content:SizedBox(width:590,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
