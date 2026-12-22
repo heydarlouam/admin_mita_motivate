@@ -425,7 +425,8 @@ class _CatalogPageState extends State<CatalogPage> {
       setState(() {
         categories = nextCategories; subs = nextSubs; items = nextItems;
         if (selectedCategory != null) {
-          selectedCategory = categories.where((x) => x['id'] == selectedCategory!['id']).firstOrNull;
+          final matches = categories.where((x) => x['id'] == selectedCategory!['id']).toList();
+          selectedCategory = matches.isEmpty ? null : matches.first;
         }
         if (selectedCategory == null) selectedSubcategory = null;
         if (selectedSubcategory != null && !subs.any((x) => x['id'] == selectedSubcategory!['id'])) selectedSubcategory = null;
