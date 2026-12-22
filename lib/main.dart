@@ -800,7 +800,7 @@ class _CatalogPageState extends State<CatalogPage> {
               _ => throw Exception('فرمت فایل صوتی پشتیبانی نمی‌شود.'),
             };
             final safeName = audio!.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-            final path = id! + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '_' + safeName;
+            final path = id + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '_' + safeName;
 
             await db.storage.from('private-audio').uploadBinary(
               path,
