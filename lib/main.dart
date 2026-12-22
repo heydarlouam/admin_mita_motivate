@@ -1,5 +1,8 @@
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
+import 'dart:typed_data';
+import 'package:audio_meta/audio_meta.dart';
+import 'package:hertzhound/hertzhound.dart';
 import 'package:file_picker/file_picker.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -392,6 +395,49 @@ class _OverviewPageState extends State<OverviewPage> {
   }));
 }
 
+
+class _AudioDurationInfo {
+  final Duration duration;
+  final bool exact;
+  const _AudioDurationInfo(this.duration, this.exact);
+}
+
+Future<_AudioDurationInfo> _detectAudioDuration(Uint8List bytes) async {
+  final probe = sniffBytes(bytes, fileLength: bytes.length);
+  Duration? duration = probe.duration;
+  var exact = probe.isDurationExact;
+  if (duration == null || !exact) {
+    try {
+      final metadata = AudioMeta(bytes);
+      final fallback = metadata.duration;
+      if (fallback > Duration.zero) {
+        duration = fallback;
+        exact = false;
+      }
+    } catch (_) {}
+  }
+  if (duration == null || duration.inMilliseconds <= 0) {
+    throw Exception('مدت زمان این فایل از روی اطلاعات صوتی قابل تشخیص نیست.');
+  }
+  return _AudioDurationInfo(duration, exact);
+}
+
+String _formatAudioDuration(Duration value) {
+  final hours = value.inHours;
+  final minutes = value.inMinutes.remainder(60);
+  final seconds = value.inSeconds.remainder(60);
+  final mm = minutes.toString().padLeft(2, '0');
+  final ss = seconds.toString().padLeft(2, '0');
+  if (hours > 0) return hours.toString().padLeft(2, '0') + ':' + mm + ':' + ss;
+  return mm + ':' + ss;
+}
+
+String _formatFileSize(int bytes) {
+  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toStringAsFixed(1) + ' MB';
+  if (bytes >= 1024) return (bytes / 1024).toStringAsFixed(1) + ' KB';
+  return bytes.toString() + ' B';
+}
+
 class CatalogPage extends StatefulWidget {
   const CatalogPage({super.key});
   @override
@@ -493,68 +539,335 @@ class _CatalogPageState extends State<CatalogPage> {
     title.dispose();slug.dispose();desc.dispose();order.dispose();
   }
   Future<void> editContent([Map<String,dynamic>? row]) async {
-    if(categories.isEmpty)return;
-    final title=TextEditingController(text:row?['title']?.toString()??'');
-    final legacy=TextEditingController(text:row?['legacy_key']?.toString()??'');
-    final body=TextEditingController(text:row?['body']?.toString()??'');
-    final desc=TextEditingController(text:row?['description']?.toString()??'');
-    final order=TextEditingController(text:(row?['display_order']??0).toString());
-    final duration=TextEditingController();
-    var iconKey=row?['icon_key']?.toString();
-    var category=(row?['category_id']??categories.first['id']).toString();
-    var subcategory=row?['subcategory_id']?.toString();
-    var type=row?['content_type']?.toString()??'quote';
-    var access=row?['access_level']?.toString()??'free';
-    var published=row?['is_published']==true;
+    if (categories.isEmpty) return;
+    final title = TextEditingController(text: row?['title']?.toString() ?? '');
+    final legacy = TextEditingController(text: row?['legacy_key']?.toString() ?? '');
+    final body = TextEditingController(text: row?['body']?.toString() ?? '');
+    final desc = TextEditingController(text: row?['description']?.toString() ?? '');
+    final order = TextEditingController(text: (row?['display_order'] ?? 0).toString());
+
+    final currentAudioAssets = (row?['audio_assets'] as List?)
+        ?.whereType<Map<String, dynamic>>().toList() ?? <Map<String, dynamic>>[];
+    final currentAudio = currentAudioAssets.isEmpty ? null : currentAudioAssets.first;
+    final currentAudioPath = currentAudio?['object_path']?.toString();
+    final currentDuration = int.tryParse(currentAudio?['duration_seconds']?.toString() ?? '');
+    var detectedDurationSeconds = currentDuration;
+    var durationIsExact = currentDuration != null;
+    var detectingAudio = false;
+    String? audioDurationError;
+
+    var iconKey = row?['icon_key']?.toString();
+    var category = (row?['category_id'] ?? categories.first['id']).toString();
+    var subcategory = row?['subcategory_id']?.toString();
+    var type = row?['content_type']?.toString() ?? 'quote';
+    var access = row?['access_level']?.toString() ?? 'free';
+    var published = row?['is_published'] == true;
     PlatformFile? audio;
-    final ok=await showDialog<bool>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,setD){
-      final filtered=subs.where((s)=>s['category_id'].toString()==category).toList();
-      if(subcategory!=null&&!filtered.any((s)=>s['id'].toString()==subcategory))subcategory=null;
-      return AlertDialog(
-        title:Text(row==null?'محتوای جدید':'ویرایش محتوا'),
-        content:SizedBox(width:560,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-          _Field(title,'عنوان'),const SizedBox(height:9),_Field(legacy,'شناسه قدیمی اپ (اختیاری)',ltr:true),
-          const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:type,decoration:const InputDecoration(labelText:'نوع محتوا'),items:const[
-            DropdownMenuItem(value:'quote',child:Text('متن انگیزشی')),DropdownMenuItem(value:'mantra',child:Text('مانترا')),DropdownMenuItem(value:'audio',child:Text('صوت')),DropdownMenuItem(value:'meditation',child:Text('مدیتیشن')),
-          ],onChanged:(v){if(v!=null)setD(()=>type=v);}),
-          const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:category,decoration:const InputDecoration(labelText:'دسته'),items:categories.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString()))).toList(),onChanged:(v){if(v!=null)setD((){category=v;subcategory=null;});}),
-          const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:subcategory,decoration:const InputDecoration(labelText:'موضوع (اختیاری)'),items:[const DropdownMenuItem<String>(value:null,child:Text('بدون موضوع')),...filtered.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString())))],onChanged:(v)=>setD(()=>subcategory=v)),
-          const SizedBox(height:9),_Field(body,'متن / توضیحات',lines:4),const SizedBox(height:9),_Field(desc,'توضیحات کوتاه',lines:2),
-          const SizedBox(height:9),_catalogIconField(iconKey, () async { final picked = await _chooseCatalogIcon(c, iconKey); if (picked != null) setD(() => iconKey = picked); }),
-          const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:access,decoration:const InputDecoration(labelText:'سطح دسترسی'),items:const[DropdownMenuItem(value:'free',child:Text('رایگان')),DropdownMenuItem(value:'paid',child:Text('پولی'))],onChanged:(v){if(v!=null)setD(()=>access=v);}),
-          const SizedBox(height:9),_Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
-          if(type=='audio')...[
-            const SizedBox(height:12),OutlinedButton.icon(onPressed:()async{final result=await FilePicker.platform.pickFiles(type:FileType.audio,withData:true);if(result!=null&&result.files.isNotEmpty)setD(()=>audio=result.files.first);},icon:const Icon(Icons.audio_file_outlined),label:Text(audio?.name??'انتخاب فایل صوتی')),
-            const SizedBox(height:8),_Field(duration,'مدت زمان (ثانیه)',ltr:true,keyboard:TextInputType.number),
-          ],
-          SwitchListTile(value:published,onChanged:(v)=>setD(()=>published=v),title:const Text('انتشار در اپ')),
-        ]))),
-        actions:[TextButton(onPressed:()=>Navigator.pop(dc,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(dc,true),child:const Text('ذخیره محتوا'))],
-      );
-    }));
-    if(ok==true){
-      try{
-        final db=Supabase.instance.client;
-        final data={'title':title.text.trim(),'legacy_key':legacy.text.trim().isEmpty?null:legacy.text.trim(),'content_type':type,'category_id':category,'subcategory_id':subcategory,'body':body.text.trim(),'description':desc.text.trim(),'icon_key':iconKey,'access_level':access,'display_order':int.tryParse(order.text)??0,'is_published':published};
-        String id;
-        if(row==null){final result=await db.from('content_items').insert(data).select('id').single();id=result['id'].toString();}
-        else{await db.from('content_items').update(data).eq('id',row['id']);id=row['id'].toString();}
-        if(type=='audio'&&audio!=null){
-          final bytes=audio!.bytes;if(bytes==null)throw Exception('فایل انتخاب‌شده قابل خواندن نیست.');
-          final safe=audio!.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'),'_');
-          final path=id+'/'+DateTime.now().microsecondsSinceEpoch.toString()+'_'+safe;
-          final ext=audio!.extension?.toLowerCase();
-          final mime=ext=='wav'?'audio/wav':ext=='ogg'?'audio/ogg':ext=='m4a'?'audio/mp4':'audio/mpeg';
-          await db.storage.from('private-audio').uploadBinary(path,bytes,fileOptions:FileOptions(contentType:mime));
-          await db.from('audio_assets').insert({'content_item_id':id,'bucket_id':'private-audio','object_path':path,'mime_type':mime,'duration_seconds':int.tryParse(duration.text),'file_size_bytes':bytes.length});
-        }else if(type=='audio'&&row!=null&&duration.text.trim().isNotEmpty){
-          await db.from('audio_assets').update({'duration_seconds':int.tryParse(duration.text)}).eq('content_item_id',id);
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dc) => StatefulBuilder(builder: (c, setD) {
+        final filtered = subs.where((item) => item['category_id'].toString() == category).toList();
+        if (subcategory != null && !filtered.any((item) => item['id'].toString() == subcategory)) {
+          subcategory = null;
         }
-        await refresh();
-      }catch(e){message(_error(e),true);}
+        final audioType = type == 'audio' || type == 'meditation';
+        final fileLabel = audio != null
+            ? 'جایگزینی: ' + audio!.name
+            : currentAudioPath != null ? 'جایگزینی فایل صوتی فعلی' : 'انتخاب فایل صوتی';
+
+        return AlertDialog(
+          title: Text(row == null ? 'محتوای جدید' : 'ویرایش محتوا'),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                _Field(title, 'عنوان'),
+                const SizedBox(height: 9),
+                _Field(legacy, 'شناسه قدیمی اپ (اختیاری)', ltr: true),
+                const SizedBox(height: 9),
+                DropdownButtonFormField<String>(
+                  initialValue: type,
+                  decoration: const InputDecoration(labelText: 'نوع محتوا'),
+                  items: const [
+                    DropdownMenuItem(value: 'quote', child: Text('متن انگیزشی')),
+                    DropdownMenuItem(value: 'mantra', child: Text('مانترا')),
+                    DropdownMenuItem(value: 'audio', child: Text('صوت')),
+                    DropdownMenuItem(value: 'meditation', child: Text('مدیتیشن')),
+                  ],
+                  onChanged: (value) { if (value != null) setD(() => type = value); },
+                ),
+                const SizedBox(height: 9),
+                DropdownButtonFormField<String>(
+                  initialValue: category,
+                  decoration: const InputDecoration(labelText: 'دسته'),
+                  items: categories.map((item) => DropdownMenuItem(
+                    value: item['id'].toString(),
+                    child: Text(item['title'].toString()),
+                  )).toList(),
+                  onChanged: (value) {
+                    if (value != null) setD(() { category = value; subcategory = null; });
+                  },
+                ),
+                const SizedBox(height: 9),
+                DropdownButtonFormField<String>(
+                  initialValue: subcategory,
+                  decoration: const InputDecoration(labelText: 'موضوع (اختیاری)'),
+                  items: [
+                    const DropdownMenuItem<String>(value: null, child: Text('بدون موضوع')),
+                    ...filtered.map((item) => DropdownMenuItem(
+                      value: item['id'].toString(),
+                      child: Text(item['title'].toString()),
+                    )),
+                  ],
+                  onChanged: (value) => setD(() => subcategory = value),
+                ),
+                const SizedBox(height: 9),
+                _Field(body, 'متن / توضیحات', lines: 4),
+                const SizedBox(height: 9),
+                _Field(desc, 'توضیحات کوتاه', lines: 2),
+                const SizedBox(height: 9),
+                _catalogIconField(iconKey, () async {
+                  final picked = await _chooseCatalogIcon(c, iconKey);
+                  if (picked != null) setD(() => iconKey = picked == '__clear__' ? null : picked);
+                }),
+                const SizedBox(height: 9),
+                DropdownButtonFormField<String>(
+                  initialValue: access,
+                  decoration: const InputDecoration(labelText: 'سطح دسترسی'),
+                  items: const [
+                    DropdownMenuItem(value: 'free', child: Text('رایگان')),
+                    DropdownMenuItem(value: 'paid', child: Text('پولی')),
+                  ],
+                  onChanged: (value) { if (value != null) setD(() => access = value); },
+                ),
+                const SizedBox(height: 9),
+                _Field(order, 'ترتیب نمایش', ltr: true, keyboard: TextInputType.number),
+                if (audioType) ...[
+                  const SizedBox(height: 16),
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: Text('فایل صوتی', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: detectingAudio ? null : () async {
+                      try {
+                        final result = await FilePicker.platform.pickFiles(
+                          type: FileType.custom,
+                          allowedExtensions: const ['mp3', 'm4a', 'aac', 'ogg', 'wav'],
+                          withData: true,
+                          allowMultiple: false,
+                        );
+                        if (result == null || result.files.isEmpty) return;
+                        final picked = result.files.first;
+                        final bytes = picked.bytes;
+                        if (bytes == null || bytes.isEmpty) throw Exception('خواندن فایل انتخاب‌شده ممکن نیست.');
+                        if (bytes.length > 100 * 1024 * 1024) throw Exception('حداکثر حجم مجاز فایل صوتی ۱۰۰ مگابایت است.');
+                        setD(() {
+                          audio = picked;
+                          detectingAudio = true;
+                          detectedDurationSeconds = null;
+                          durationIsExact = false;
+                          audioDurationError = null;
+                        });
+                        final detected = await _detectAudioDuration(bytes);
+                        setD(() {
+                          detectedDurationSeconds = (detected.duration.inMilliseconds / 1000).round();
+                          durationIsExact = detected.exact;
+                        });
+                      } catch (error) {
+                        setD(() {
+                          audioDurationError = _error(error);
+                          detectedDurationSeconds = null;
+                        });
+                      } finally {
+                        setD(() => detectingAudio = false);
+                      }
+                    },
+                    icon: const Icon(Icons.audio_file_outlined),
+                    label: Text(fileLabel),
+                  ),
+                  if (detectingAudio) ...[
+                    const SizedBox(height: 8),
+                    const LinearProgressIndicator(),
+                    const SizedBox(height: 4),
+                    const Text('در حال خواندن مدت زمان فایل...', style: TextStyle(fontSize: 11)),
+                  ],
+                  if (audio == null && currentAudioPath != null) ...[
+                    const SizedBox(height: 8),
+                    Text('فایل فعلی: ' + currentAudioPath.split('/').last, textAlign: TextAlign.center),
+                  ],
+                  if (audio != null) ...[
+                    const SizedBox(height: 8),
+                    Text('فایل انتخاب‌شده: ' + audio!.name, textAlign: TextAlign.center),
+                    Text('حجم فایل: ' + _formatFileSize(audio!.size), style: const TextStyle(fontSize: 12, color: Color(0xFF858A99))),
+                  ],
+                  if (detectedDurationSeconds != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.timer_outlined, size: 18, color: Color(0xFF6657D9)),
+                        const SizedBox(width: 6),
+                        Text(
+                          'مدت زمان: ' + _formatAudioDuration(Duration(seconds: detectedDurationSeconds!)) +
+                              (durationIsExact ? '' : ' (تخمینی)'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (audioDurationError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(audioDurationError!, style: TextStyle(color: Colors.red.shade700, fontSize: 12)),
+                  ],
+                  const SizedBox(height: 4),
+                  const Text(
+                    'مدت زمان به‌صورت خودکار از اطلاعات خود فایل خوانده می‌شود؛ نیازی به ورود دستی نیست.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11, color: Color(0xFF858A99)),
+                  ),
+                ],
+                SwitchListTile(
+                  value: published,
+                  onChanged: (value) => setD(() => published = value),
+                  title: const Text('انتشار در اپ'),
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('انصراف')),
+            FilledButton(onPressed: detectingAudio ? null : () => Navigator.pop(dc, true), child: const Text('ذخیره محتوا')),
+          ],
+        );
+      }),
+    );
+
+    if (ok == true) {
+      final audioType = type == 'audio' || type == 'meditation';
+      if (audioType && audio == null && currentAudio == null) {
+        message('برای محتوای صوتی باید یک فایل انتخاب کنی.', true);
+      } else if (audio != null && detectedDurationSeconds == null) {
+        message('مدت زمان فایل تشخیص داده نشده است؛ فایل دیگری انتخاب کن.', true);
+      } else {
+        final db = Supabase.instance.client;
+        final data = {
+          'title': title.text.trim(),
+          'legacy_key': legacy.text.trim().isEmpty ? null : legacy.text.trim(),
+          'content_type': type,
+          'category_id': category,
+          'subcategory_id': subcategory,
+          'body': body.text.trim(),
+          'description': desc.text.trim(),
+          'icon_key': iconKey,
+          'access_level': access,
+          'display_order': int.tryParse(order.text) ?? 0,
+          'is_published': published,
+        };
+
+        String? id;
+        String? uploadedPath;
+        String? oldPath;
+        var createdItem = false;
+        var contentUpdated = false;
+        Map<String, dynamic>? rollbackData;
+
+        try {
+          if (row == null) {
+            final inserted = await db.from('content_items').insert(data).select('id').single();
+            id = inserted['id'].toString();
+            createdItem = true;
+          } else {
+            id = row['id'].toString();
+            rollbackData = {
+              for (final key in data.keys)
+                if (row.containsKey(key)) key: row[key],
+            };
+            await db.from('content_items').update(data).eq('id', id);
+            contentUpdated = true;
+          }
+
+          if (audioType && audio != null) {
+            final bytes = audio!.bytes!;
+            final extension = (audio!.extension ?? '').toLowerCase();
+            final mime = switch (extension) {
+              'mp3' => 'audio/mpeg',
+              'm4a' => 'audio/mp4',
+              'aac' => 'audio/aac',
+              'ogg' => 'audio/ogg',
+              'wav' => 'audio/wav',
+              _ => throw Exception('فرمت فایل صوتی پشتیبانی نمی‌شود.'),
+            };
+            final safeName = audio!.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+            final path = id! + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '_' + safeName;
+
+            await db.storage.from('private-audio').uploadBinary(
+              path,
+              bytes,
+              fileOptions: FileOptions(contentType: mime, upsert: false),
+            );
+            uploadedPath = path;
+
+            final existingAssets = (await db
+                .from('audio_assets')
+                .select('id,object_path')
+                .eq('content_item_id', id)
+                .order('created_at'))
+                .cast<Map<String, dynamic>>();
+
+            final assetData = {
+              'content_item_id': id,
+              'bucket_id': 'private-audio',
+              'object_path': path,
+              'mime_type': mime,
+              'duration_seconds': detectedDurationSeconds,
+              'file_size_bytes': bytes.length,
+            };
+
+            if (existingAssets.isEmpty) {
+              await db.from('audio_assets').insert(assetData);
+            } else {
+              oldPath = existingAssets.first['object_path']?.toString();
+              await db.from('audio_assets').update(assetData).eq('id', existingAssets.first['id']);
+            }
+
+            if (oldPath != null && oldPath != path) {
+              try {
+                final references = await db
+                    .from('audio_assets')
+                    .select('id')
+                    .eq('bucket_id', 'private-audio')
+                    .eq('object_path', oldPath);
+                if ((references as List).isEmpty) await db.storage.from('private-audio').remove([oldPath]);
+              } catch (_) {}
+            }
+          }
+
+          await refresh();
+          message(audio != null ? 'محتوا و فایل صوتی با موفقیت ذخیره شدند.' : 'محتوا با موفقیت ذخیره شد.');
+        } catch (error) {
+          if (uploadedPath != null) {
+            try { await db.storage.from('private-audio').remove([uploadedPath]); } catch (_) {}
+          }
+          if (createdItem && id != null) {
+            try { await db.from('content_items').delete().eq('id', id); } catch (_) {}
+          } else if (contentUpdated && id != null && rollbackData != null && rollbackData.isNotEmpty) {
+            try { await db.from('content_items').update(rollbackData).eq('id', id); } catch (_) {}
+          }
+          message(_error(error), true);
+        }
+      }
     }
-    title.dispose();legacy.dispose();body.dispose();desc.dispose();order.dispose();duration.dispose();
+
+    title.dispose();
+    legacy.dispose();
+    body.dispose();
+    desc.dispose();
+    order.dispose();
   }
+
   Future<void> delete(String table,Map<String,dynamic> row)async{
     final yes=await showDialog<bool>(context:context,builder:(dc)=>AlertDialog(title:const Text('حذف مورد'),content:Text('«'+row['title'].toString()+'» حذف شود؟'),actions:[TextButton(onPressed:()=>Navigator.pop(dc,false),child:const Text('انصراف')),FilledButton.tonal(onPressed:()=>Navigator.pop(dc,true),child:const Text('حذف'))]));
     if(yes!=true)return;
