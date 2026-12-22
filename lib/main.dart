@@ -150,9 +150,9 @@ class AdminShell extends StatefulWidget {
 }
 class _AdminShellState extends State<AdminShell> {
   int index = 0;
-  final titles = const ['نمای کلی', 'مدیریت محتوا', 'بسته‌ها و اشتراک‌ها', 'کاربران', 'سفارش‌ها', 'اشتراک‌های فعال'];
-  final icons = const [Icons.dashboard_outlined, Icons.library_books_outlined, Icons.inventory_2_outlined, Icons.people_alt_outlined, Icons.receipt_long_outlined, Icons.workspace_premium_outlined];
-  final pages = const [OverviewPage(), CatalogPage(), ProductsPage(), UsersPage(), OrdersPage(), SubscriptionsPage()];
+  final titles = const ['نمای کلی', 'مدیریت محتوا', 'بسته‌ها و اشتراک‌ها', 'کاربران', 'سفارش‌ها', 'اشتراک‌های فعال', 'تراکنش‌ها'];
+  final icons = const [Icons.dashboard_outlined, Icons.library_books_outlined, Icons.inventory_2_outlined, Icons.people_alt_outlined, Icons.receipt_long_outlined, Icons.workspace_premium_outlined, Icons.payments_outlined];
+  final pages = const [OverviewPage(), CatalogPage(), ProductsPage(), UsersPage(), OrdersPage(), SubscriptionsPage(), TransactionsPage()];
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 980;
@@ -539,5 +539,36 @@ class _SubscriptionsPageState extends State<SubscriptionsPage>{
   @override Widget build(BuildContext context)=>_Frame(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Row(children:[Expanded(child:Text('اشتراک‌ها',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:()=>setState(()=>future=load()),icon:const Icon(Icons.refresh))]),
     FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());if(s.hasError)return _Error(_error(s.error));return _Card(child:Column(children:s.data!.map((x)=>_RowItem(title:(x['products'] as Map?)?['name']?.toString()??'اشتراک',subtitle:'کاربر: '+x['user_id'].toString()+' • پایان دوره: '+_date(x['current_period_end']),status:x['status'].toString(),edit:()=>showDialog<void>(context:context,builder:(dc)=>AlertDialog(title:const Text('جزئیات اشتراک'),content:SelectableText('شناسه: '+x['id'].toString()+'\nکاربر: '+x['user_id'].toString()+'\nوضعیت: '+x['status'].toString()+'\nشروع: '+x['started_at'].toString()+'\nپایان دوره: '+x['current_period_end'].toString()),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('بستن'))])))).toList());}),
+  ]));
+}
+
+
+class TransactionsPage extends StatefulWidget {
+  const TransactionsPage({super.key});
+  @override
+  State<TransactionsPage> createState() => _TransactionsPageState();
+}
+class _TransactionsPageState extends State<TransactionsPage> {
+  late Future<List<Map<String,dynamic>>> future;
+  @override
+  void initState() { super.initState(); future = load(); }
+  Future<List<Map<String,dynamic>>> load() async => (await Supabase.instance.client.from('transactions').select('id,user_id,order_id,purchase_id,store,transaction_reference,amount,currency,status,raw_status,created_at').order('created_at',ascending:false).limit(300)).cast<Map<String,dynamic>>();
+  @override
+  Widget build(BuildContext context) => _Frame(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [Expanded(child: Text('تراکنش‌ها', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900))), IconButton(onPressed: () => setState(() => future = load()), icon: const Icon(Icons.refresh))]),
+    FutureBuilder<List<Map<String,dynamic>>>(future: future, builder: (context, state) {
+      if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (state.hasError) return _Error(_error(state.error));
+      return _Card(child: Column(children: state.data!.map((x) => _RowItem(
+        title: (x['transaction_reference'] ?? x['order_id'] ?? 'تراکنش').toString(),
+        subtitle: 'کاربر: ' + x['user_id'].toString() + ' • مبلغ: ' + (x['amount'] ?? '—').toString() + ' ' + (x['currency'] ?? '').toString() + ' • ' + _date(x['created_at']),
+        status: x['status'].toString(),
+        edit: () => showDialog<void>(context: context, builder: (dc) => AlertDialog(
+          title: const Text('جزئیات تراکنش'),
+          content: SelectableText('شناسه: ' + x['id'].toString() + '\nکاربر: ' + x['user_id'].toString() + '\nسفارش: ' + x['order_id'].toString() + '\nشناسه مرجع: ' + x['transaction_reference'].toString() + '\nوضعیت: ' + x['status'].toString() + '\nوضعیت خام: ' + x['raw_status'].toString()),
+          actions: [TextButton(onPressed: () => Navigator.pop(dc), child: const Text('بستن'))],
+        )),
+      )).toList()));
+    }),
   ]));
 }
