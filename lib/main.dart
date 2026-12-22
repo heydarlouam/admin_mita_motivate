@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:audio_meta/audio_meta.dart';
 import 'package:hertzhound/hertzhound.dart';
 import 'package:file_picker/file_picker.dart';
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
