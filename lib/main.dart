@@ -369,7 +369,7 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
     final ok = await showDialog<bool>(context: context, builder: (dc) => StatefulBuilder(builder: (c,setD) => AlertDialog(
       title: Text(row == null ? 'موضوع جدید' : 'ویرایش موضوع'),
       content: SizedBox(width:470, child: SingleChildScrollView(child: Column(mainAxisSize:MainAxisSize.min, children:[
-        DropdownButtonFormField<String>(value:category, decoration:const InputDecoration(labelText:'دسته'), items:categories.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString()))).toList(), onChanged:(v){if(v!=null)setD(()=>category=v);}),
+        DropdownButtonFormField<String>(initialValue:category, decoration:const InputDecoration(labelText:'دسته'), items:categories.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString()))).toList(), onChanged:(v){if(v!=null)setD(()=>category=v);}),
         const SizedBox(height:9), _Field(title,'عنوان'), const SizedBox(height:9), _Field(slug,'شناسه انگلیسی',ltr:true),
         const SizedBox(height:9), _Field(desc,'توضیحات',lines:2), const SizedBox(height:9), _Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
         SwitchListTile(value:published,onChanged:(v)=>setD(()=>published=v),title:const Text('انتشار در اپ')),
@@ -406,13 +406,13 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
         title:Text(row==null?'محتوای جدید':'ویرایش محتوا'),
         content:SizedBox(width:560,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
           _Field(title,'عنوان'),const SizedBox(height:9),_Field(legacy,'شناسه قدیمی اپ (اختیاری)',ltr:true),
-          const SizedBox(height:9),DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع محتوا'),items:const[
+          const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:type,decoration:const InputDecoration(labelText:'نوع محتوا'),items:const[
             DropdownMenuItem(value:'quote',child:Text('متن انگیزشی')),DropdownMenuItem(value:'mantra',child:Text('مانترا')),DropdownMenuItem(value:'audio',child:Text('صوت')),DropdownMenuItem(value:'meditation',child:Text('مدیتیشن')),
           ],onChanged:(v){if(v!=null)setD(()=>type=v);}),
-          const SizedBox(height:9),DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'دسته'),items:categories.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString()))).toList(),onChanged:(v){if(v!=null)setD((){category=v;subcategory=null;});}),
-          const SizedBox(height:9),DropdownButtonFormField<String>(value:subcategory,decoration:const InputDecoration(labelText:'موضوع (اختیاری)'),items:[const DropdownMenuItem<String>(value:null,child:Text('بدون موضوع')),...filtered.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString())))],onChanged:(v)=>setD(()=>subcategory=v)),
+          const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:category,decoration:const InputDecoration(labelText:'دسته'),items:categories.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString()))).toList(),onChanged:(v){if(v!=null)setD((){category=v;subcategory=null;});}),
+          const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:subcategory,decoration:const InputDecoration(labelText:'موضوع (اختیاری)'),items:[const DropdownMenuItem<String>(value:null,child:Text('بدون موضوع')),...filtered.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString())))],onChanged:(v)=>setD(()=>subcategory=v)),
           const SizedBox(height:9),_Field(body,'متن / توضیحات',lines:4),const SizedBox(height:9),_Field(desc,'توضیحات کوتاه',lines:2),
-          const SizedBox(height:9),DropdownButtonFormField<String>(value:access,decoration:const InputDecoration(labelText:'سطح دسترسی'),items:const[DropdownMenuItem(value:'free',child:Text('رایگان')),DropdownMenuItem(value:'paid',child:Text('پولی'))],onChanged:(v){if(v!=null)setD(()=>access=v);}),
+          const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:access,decoration:const InputDecoration(labelText:'سطح دسترسی'),items:const[DropdownMenuItem(value:'free',child:Text('رایگان')),DropdownMenuItem(value:'paid',child:Text('پولی'))],onChanged:(v){if(v!=null)setD(()=>access=v);}),
           const SizedBox(height:9),_Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
           if(type=='audio')...[
             const SizedBox(height:12),OutlinedButton.icon(onPressed:()async{final result=await FilePicker.platform.pickFiles(type:FileType.audio,withData:true);if(result!=null&&result.files.isNotEmpty)setD(()=>audio=result.files.first);},icon:const Icon(Icons.audio_file_outlined),label:Text(audio?.name??'انتخاب فایل صوتی')),
@@ -480,9 +480,9 @@ class _ProductsPageState extends State<ProductsPage>{
       title:Text(row==null?'محصول جدید':'ویرایش محصول'),
       content:SizedBox(width:590,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         _Field(sku,'SKU',ltr:true),const SizedBox(height:9),_Field(name,'نام محصول'),const SizedBox(height:9),_Field(desc,'توضیحات',lines:2),
-        const SizedBox(height:9),DropdownButtonFormField<String>(value:type,decoration:const InputDecoration(labelText:'نوع محصول'),items:const[DropdownMenuItem(value:'bundle',child:Text('بسته محتوا')),DropdownMenuItem(value:'subscription',child:Text('اشتراک'))],onChanged:(v){if(v!=null)setD(()=>type=v);}),
+        const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:type,decoration:const InputDecoration(labelText:'نوع محصول'),items:const[DropdownMenuItem(value:'bundle',child:Text('بسته محتوا')),DropdownMenuItem(value:'subscription',child:Text('اشتراک'))],onChanged:(v){if(v!=null)setD(()=>type=v);}),
         if(type=='subscription')...[
-          const SizedBox(height:9),DropdownButtonFormField<String>(value:period,decoration:const InputDecoration(labelText:'دوره پرداخت'),items:const[DropdownMenuItem(value:'month',child:Text('ماهانه')),DropdownMenuItem(value:'year',child:Text('سالانه'))],onChanged:(v){if(v!=null)setD(()=>period=v);}),
+          const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:period,decoration:const InputDecoration(labelText:'دوره پرداخت'),items:const[DropdownMenuItem(value:'month',child:Text('ماهانه')),DropdownMenuItem(value:'year',child:Text('سالانه'))],onChanged:(v){if(v!=null)setD(()=>period=v);}),
         ],
         const SizedBox(height:9),_Field(price,'قیمت نمایشی',ltr:true),const SizedBox(height:9),_Field(currency,'واحد پول',ltr:true),const SizedBox(height:9),_Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
         if(type=='bundle')...[
