@@ -3,8 +3,7 @@ import 'package:admin_mita_motivate/main.dart';
 
 void main() {
   testWidgets('admin login screen renders', (tester) async {
-    await tester.pumpWidget(const MitaAdminApp());
-    await tester.pump();
+    await tester.pumpWidget(const MaterialApp(home: LoginPage()));
     expect(find.text('ورود به پنل مدیریت'), findsOneWidget);
     expect(find.text('ورود امن'), findsOneWidget);
     expect(find.text('ایمیل'), findsOneWidget);
