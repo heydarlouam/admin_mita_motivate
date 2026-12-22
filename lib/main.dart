@@ -397,15 +397,18 @@ class CatalogPage extends StatefulWidget {
   @override
   State<CatalogPage> createState() => _CatalogPageState();
 }
-class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStateMixin {
-  late TabController tabs;
+
+class _CatalogPageState extends State<CatalogPage> {
   bool busy = false;
   List<Map<String,dynamic>> categories = [], subs = [], items = [];
+  Map<String,dynamic>? selectedCategory;
+  Map<String,dynamic>? selectedSubcategory;
+
   @override
-  void initState() { super.initState(); tabs = TabController(length: 3, vsync: this)..addListener(() { if (mounted) setState(() {}); }); refresh(); }
-  @override
-  void dispose() { tabs.dispose(); super.dispose(); }
+  void initState() { super.initState(); refresh(); }
+
   void message(String text, [bool bad = false]) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), backgroundColor: bad ? Colors.red.shade700 : null));
+
   Future<void> refresh() async {
     setState(() => busy = true);
     try {
@@ -416,10 +419,21 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
         db.from('content_items').select('*,categories(title),subcategories(title),audio_assets(id,object_path,duration_seconds)').order('created_at', ascending: false),
       ]);
       if (!mounted) return;
-      setState(() { categories = (r[0] as List).cast<Map<String,dynamic>>(); subs = (r[1] as List).cast<Map<String,dynamic>>(); items = (r[2] as List).cast<Map<String,dynamic>>(); });
+      final nextCategories = (r[0] as List).cast<Map<String,dynamic>>();
+      final nextSubs = (r[1] as List).cast<Map<String,dynamic>>();
+      final nextItems = (r[2] as List).cast<Map<String,dynamic>>();
+      setState(() {
+        categories = nextCategories; subs = nextSubs; items = nextItems;
+        if (selectedCategory != null) {
+          selectedCategory = categories.where((x) => x['id'] == selectedCategory!['id']).firstOrNull;
+        }
+        if (selectedCategory == null) selectedSubcategory = null;
+        if (selectedSubcategory != null && !subs.any((x) => x['id'] == selectedSubcategory!['id'])) selectedSubcategory = null;
+      });
     } catch (e) { message(_error(e), true); }
     finally { if (mounted) setState(() => busy = false); }
   }
+
   Future<void> editCategory([Map<String,dynamic>? row]) async {
     final title = TextEditingController(text: row?['title']?.toString() ?? '');
     final slug = TextEditingController(text: row?['slug']?.toString() ?? '');
@@ -545,14 +559,106 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
     if(yes!=true)return;
     try{await Supabase.instance.client.from(table).delete().eq('id',row['id']);await refresh();}catch(e){message(_error(e),true);}
   }
+
+  List<Map<String,dynamic>> get visibleSubs => selectedCategory == null ? [] : subs.where((x) => x['category_id'].toString() == selectedCategory!['id'].toString()).toList();
+  List<Map<String,dynamic>> get visibleItems => selectedCategory == null ? [] : items.where((x) {
+    if (x['category_id'].toString() != selectedCategory!['id'].toString()) return false;
+    if (selectedSubcategory != null) return x['subcategory_id']?.toString() == selectedSubcategory!['id'].toString();
+    return x['subcategory_id'] == null;
+  }).toList();
+
+  Widget _sectionHeader(String title, String subtitle, VoidCallback add, String addLabel) => Row(children: [
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+      const SizedBox(height: 4), Text(subtitle, style: const TextStyle(color: Color(0xFF858A99), fontSize: 12)),
+    ])),
+    IconButton(onPressed: refresh, tooltip: 'بروزرسانی', icon: const Icon(Icons.refresh)),
+    FilledButton.icon(onPressed: add, icon: const Icon(Icons.add), label: Text(addLabel)),
+  ]);
+
+  Widget _iconFor(String? key, IconData fallback) => Container(
+    width: 44, height: 44,
+    decoration: BoxDecoration(color: const Color(0xFFEDEBFF), borderRadius: BorderRadius.circular(13)),
+    child: Icon(_catalogIcons[key] ?? fallback, color: const Color(0xFF6657D9)),
+  );
+
+  Widget _catalogTile({
+    required String title, required String subtitle, required String status,
+    required IconData icon, String? iconKey, required VoidCallback open,
+    required VoidCallback edit, required VoidCallback delete,
+  }) => Card(
+    child: InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: open,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(children: [
+          _iconFor(iconKey, icon), const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4), Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF858A99))),
+          ])),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: const Color(0xFFF0F1F6), borderRadius: BorderRadius.circular(20)), child: Text(status, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
+          IconButton(onPressed: edit, tooltip: 'ویرایش', icon: const Icon(Icons.edit_outlined, size: 18)),
+          IconButton(onPressed: delete, tooltip: 'حذف', icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18)),
+          const Icon(Icons.chevron_left, color: Color(0xFF8A8FA0)),
+        ]),
+      ),
+    ),
+  );
+
   @override
-  Widget build(BuildContext context)=>_Frame(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Row(children:[Expanded(child:Text('کتابخانه محتوا',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:refresh,icon:const Icon(Icons.refresh)),FilledButton.icon(onPressed:()=>tabs.index==0?editCategory():tabs.index==1?editSub():editContent(),icon:const Icon(Icons.add),label:Text(tabs.index==0?'دسته جدید':tabs.index==1?'موضوع جدید':'محتوای جدید'))]),
-    const SizedBox(height:15),Card(child:TabBar(controller:tabs,tabs:const[Tab(text:'دسته‌ها'),Tab(text:'موضوع‌ها'),Tab(text:'محتوا')])),if(busy)const LinearProgressIndicator(),
-    if(tabs.index==0)_Card(child:Column(children:categories.map((r)=>_RowItem(title:r['title'].toString(),subtitle:r['slug'].toString()+' • ترتیب '+r['display_order'].toString(),status:r['is_published']==true?'منتشر':'پیش‌نویس',edit:()=>editCategory(r),delete:()=>delete('categories',r))).toList())),
-    if(tabs.index==1)_Card(child:Column(children:subs.map((r)=>_RowItem(title:r['title'].toString(),subtitle:((r['categories'] as Map?)?['title']??'').toString()+' • '+r['slug'].toString(),status:r['is_published']==true?'منتشر':'پیش‌نویس',edit:()=>editSub(r),delete:()=>delete('subcategories',r))).toList())),
-    if(tabs.index==2)_Card(child:Column(children:items.map((r)=>_RowItem(title:r['title'].toString(),subtitle:_type(r['content_type'])+' • '+((r['categories'] as Map?)?['title']??'').toString()+' • '+(r['access_level']=='paid'?'پولی':'رایگان')+(((r['audio_assets'] as List?)??[]).isNotEmpty?' • فایل صوتی متصل':''),status:r['is_published']==true?'منتشر':'پیش‌نویس',edit:()=>editContent(r),delete:()=>delete('content_items',r))).toList())),
-  ]));
+  Widget build(BuildContext context) {
+    final level = selectedCategory == null ? 0 : selectedSubcategory == null ? 1 : 2;
+    final title = level == 0 ? 'دسته‌بندی‌ها' : level == 1 ? 'موضوع‌های «${selectedCategory!['title']}»' : 'محتوای «${selectedSubcategory!['title']}»';
+    final addLabel = level == 0 ? 'دسته جدید' : level == 1 ? 'موضوع جدید' : 'محتوای جدید';
+    return _Frame(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        if (level > 0) IconButton(onPressed: () => setState(() { if (selectedSubcategory != null) { selectedSubcategory = null; } else { selectedCategory = null; } }), icon: const Icon(Icons.arrow_forward), tooltip: 'بازگشت'),
+        Expanded(child: Text('مدیریت محتوا', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900))),
+      ]),
+      const SizedBox(height: 8),
+      Wrap(spacing: 5, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        TextButton(onPressed: () => setState(() { selectedCategory = null; selectedSubcategory = null; }), child: const Text('دسته‌ها')),
+        if (selectedCategory != null) ...[
+          const Icon(Icons.chevron_left, size: 17),
+          TextButton(onPressed: () => setState(() => selectedSubcategory = null), child: Text(selectedCategory!['title'].toString())),
+        ],
+        if (selectedSubcategory != null) ...[
+          const Icon(Icons.chevron_left, size: 17), Text(selectedSubcategory!['title'].toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+        ],
+      ]),
+      const SizedBox(height: 12),
+      _sectionHeader(title, level == 0 ? 'یک دسته را انتخاب کن تا موضوع‌های آن نمایش داده شوند.' : level == 1 ? 'یک موضوع را انتخاب کن تا محتواهای داخل آن را ببینی.' : 'محتواهای این موضوع را مدیریت کن.', () { if (level == 0) { editCategory(); } else if (level == 1) { editSub(); } else { editContent(); } }, addLabel),
+      if (busy) const LinearProgressIndicator(),
+      const SizedBox(height: 10),
+      if (level == 0) ...[
+        if (categories.isEmpty && !busy) const _Error('هنوز دسته‌ای ثبت نشده است.'),
+        ...categories.map((r) => _catalogTile(
+          title: r['title'].toString(), subtitle: r['slug'].toString() + ' • ترتیب ' + r['display_order'].toString(),
+          status: r['is_published'] == true ? 'منتشر' : 'پیش‌نویس', icon: Icons.category_outlined, iconKey: r['icon_key']?.toString(),
+          open: () => setState(() { selectedCategory = r; selectedSubcategory = null; }),
+          edit: () => editCategory(r), delete: () => delete('categories', r),
+        )),
+      ] else if (level == 1) ...[
+        if (visibleSubs.isEmpty && !busy) const _Error('برای این دسته هنوز موضوعی ثبت نشده است.'),
+        ...visibleSubs.map((r) => _catalogTile(
+          title: r['title'].toString(), subtitle: r['slug'].toString() + ' • ' + ((r['description'] ?? 'بدون توضیحات').toString()),
+          status: r['is_published'] == true ? 'منتشر' : 'پیش‌نویس', icon: Icons.account_tree_outlined, iconKey: r['icon_key']?.toString(),
+          open: () => setState(() => selectedSubcategory = r),
+          edit: () => editSub(r), delete: () => delete('subcategories', r),
+        )),
+      ] else ...[
+        if (visibleItems.isEmpty && !busy) const _Error('هنوز محتوایی در این موضوع ثبت نشده است.'),
+        ...visibleItems.map((r) => _catalogTile(
+          title: r['title'].toString(),
+          subtitle: _type(r['content_type']) + ' • ' + (r['access_level'] == 'paid' ? 'پولی' : 'رایگان') + ((((r['audio_assets'] as List?) ?? []).isNotEmpty) ? ' • فایل صوتی متصل' : ''),
+          status: r['is_published'] == true ? 'منتشر' : 'پیش‌نویس', icon: Icons.article_outlined, iconKey: r['icon_key']?.toString(),
+          open: () => editContent(r), edit: () => editContent(r), delete: () => delete('content_items', r),
+        )),
+      ],
+    ]));
+  }
 }
 
 class ProductsPage extends StatefulWidget{const ProductsPage({super.key});@override State<ProductsPage> createState()=>_ProductsPageState();}
