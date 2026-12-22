@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:audio_meta/audio_meta.dart';
+import 'package:dio/dio.dart';
 import 'package:hertzhound/hertzhound.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -832,15 +833,29 @@ class _CatalogPageState extends State<CatalogPage> {
             final safeName = audio!.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
             final path = id + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '_' + safeName;
 
-            await db.storage.from('private-audio').uploadBinary(
-              path,
-              bytes,
-              fileOptions: FileOptions(contentType: mime, upsert: false),
-              onProgress: (sent, total) {
+            final accessToken = db.auth.currentSession?.accessToken;
+            if (accessToken == null || accessToken.isEmpty) {
+              throw Exception('نشست ورود منقضی شده است. دوباره وارد پنل شوید.');
+            }
+            final encodedPath = path.split('/').map(Uri.encodeComponent).join('/');
+            await Dio().post<void>(
+              '$projectUrl/storage/v1/object/private-audio/$encodedPath',
+              data: bytes,
+              options: Options(
+                headers: {
+                  'apikey': publishableKey,
+                  'Authorization': 'Bearer $accessToken',
+                  'Content-Type': mime,
+                  'x-upsert': 'false',
+                },
+                responseType: ResponseType.json,
+                contentType: mime,
+              ),
+              onSendProgress: (sent, total) {
                 if (!mounted) return;
                 setState(() {
                   uploadSentBytes = sent;
-                  uploadTotalBytes = total ?? bytes.length;
+                  uploadTotalBytes = total > 0 ? total : bytes.length;
                   uploadProgress = uploadTotalBytes > 0
                       ? (sent / uploadTotalBytes).clamp(0.0, 1.0)
                       : 0.0;
