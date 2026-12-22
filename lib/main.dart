@@ -251,6 +251,92 @@ String _type(dynamic value) {
   }
 }
 
+const Map<String, IconData> _catalogIcons = {
+  'self_improvement': Icons.self_improvement,
+  'spa': Icons.spa,
+  'favorite': Icons.favorite,
+  'favorite_border': Icons.favorite_border,
+  'psychology': Icons.psychology,
+  'lightbulb': Icons.lightbulb,
+  'wb_sunny': Icons.wb_sunny,
+  'nightlight': Icons.nightlight,
+  'dark_mode': Icons.dark_mode,
+  'bolt': Icons.bolt,
+  'auto_awesome': Icons.auto_awesome,
+  'stars': Icons.stars,
+  'flag': Icons.flag,
+  'emoji_events': Icons.emoji_events,
+  'fitness_center': Icons.fitness_center,
+  'menu_book': Icons.menu_book,
+  'headphones': Icons.headphones,
+  'music_note': Icons.music_note,
+  'graphic_eq': Icons.graphic_eq,
+  'volunteer_activism': Icons.volunteer_activism,
+  'groups': Icons.groups,
+  'person': Icons.person,
+  'school': Icons.school,
+  'work': Icons.work,
+  'self_care': Icons.health_and_safety,
+  'water_drop': Icons.water_drop,
+  'local_florist': Icons.local_florist,
+  'air': Icons.air,
+  'check_circle': Icons.check_circle,
+  'schedule': Icons.schedule,
+};
+
+Future<String?> _chooseCatalogIcon(BuildContext context, String? current) {
+  return showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('انتخاب آیکون'),
+      content: SizedBox(
+        width: 440,
+        height: 370,
+        child: GridView.count(
+          crossAxisCount: 4,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          children: _catalogIcons.entries.map((entry) {
+            final selected = entry.key == current;
+            return InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => Navigator.pop(dialogContext, entry.key),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: selected ? const Color(0xFFEDEBFF) : const Color(0xFFF7F7FA),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: selected ? const Color(0xFF6657D9) : const Color(0xFFE9EAF1)),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(entry.value, size: 27, color: const Color(0xFF6657D9)),
+                    const SizedBox(height: 5),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Text(entry.key, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9)),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, ''), child: const Text('حذف انتخاب')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('بستن')),
+      ],
+    ),
+  ).then((value) => value == '' ? null : value);
+}
+
+Widget _catalogIconField(String? value, VoidCallback onPressed) => OutlinedButton.icon(
+  onPressed: onPressed,
+  icon: Icon(_catalogIcons[value] ?? Icons.category_outlined),
+  label: Text(value == null || value.isEmpty ? 'انتخاب آیکون' : 'آیکون: $value'),
+);
+
 class OverviewPage extends StatefulWidget {
   const OverviewPage({super.key});
   @override
@@ -338,7 +424,7 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
     final title = TextEditingController(text: row?['title']?.toString() ?? '');
     final slug = TextEditingController(text: row?['slug']?.toString() ?? '');
     final desc = TextEditingController(text: row?['description']?.toString() ?? '');
-    final icon = TextEditingController(text: row?['icon_key']?.toString() ?? 'self_improvement');
+    var iconKey = row?['icon_key']?.toString() ?? 'self_improvement';
     final order = TextEditingController(text: (row?['display_order'] ?? 0).toString());
     var published = row?['is_published'] == true;
     final ok = await showDialog<bool>(context: context, builder: (dc) => StatefulBuilder(builder: (c, setD) => AlertDialog(
@@ -346,19 +432,20 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
       content: SizedBox(width: 470, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         _Field(title,'عنوان'), const SizedBox(height: 9), _Field(slug,'شناسه انگلیسی (slug)',ltr:true),
         const SizedBox(height: 9), _Field(desc,'توضیحات',lines:2), const SizedBox(height: 9),
-        _Field(icon,'کلید آیکون',ltr:true), const SizedBox(height: 9), _Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
+        _catalogIconField(iconKey, () async { final picked = await _chooseCatalogIcon(c, iconKey); if (picked != null) setD(() => iconKey = picked); }), const SizedBox(height: 9),
+        _Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
         SwitchListTile(value: published, onChanged: (v) => setD(() => published = v), title: const Text('انتشار در اپ')),
       ]))),
       actions: [TextButton(onPressed: () => Navigator.pop(dc,false), child: const Text('انصراف')), FilledButton(onPressed: () => Navigator.pop(dc,true), child: const Text('ذخیره'))],
     )));
     if (ok == true) {
       try {
-        final data = {'title':title.text.trim(),'slug':slug.text.trim(),'description':desc.text.trim(),'icon_key':icon.text.trim(),'display_order':int.tryParse(order.text) ?? 0,'is_published':published};
+        final data = {'title':title.text.trim(),'slug':slug.text.trim(),'description':desc.text.trim(),'icon_key':iconKey,'display_order':int.tryParse(order.text) ?? 0,'is_published':published};
         if (row == null) { await Supabase.instance.client.from('categories').insert(data); } else { await Supabase.instance.client.from('categories').update(data).eq('id',row['id']); }
         await refresh();
       } catch(e) { message(_error(e),true); }
     }
-    title.dispose(); slug.dispose(); desc.dispose(); icon.dispose(); order.dispose();
+    title.dispose(); slug.dispose(); desc.dispose(); order.dispose();
   }
   Future<void> editSub([Map<String,dynamic>? row]) async {
     if (categories.isEmpty) return;
@@ -366,6 +453,7 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
     final slug = TextEditingController(text: row?['slug']?.toString() ?? '');
     final desc = TextEditingController(text: row?['description']?.toString() ?? '');
     final order = TextEditingController(text: (row?['display_order'] ?? 0).toString());
+    var iconKey = row?['icon_key']?.toString();
     var category = (row?['category_id'] ?? categories.first['id']).toString();
     var published = row?['is_published'] == true;
     final ok = await showDialog<bool>(context: context, builder: (dc) => StatefulBuilder(builder: (c,setD) => AlertDialog(
@@ -373,14 +461,16 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
       content: SizedBox(width:470, child: SingleChildScrollView(child: Column(mainAxisSize:MainAxisSize.min, children:[
         DropdownButtonFormField<String>(initialValue:category, decoration:const InputDecoration(labelText:'دسته'), items:categories.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString()))).toList(), onChanged:(v){if(v!=null)setD(()=>category=v);}),
         const SizedBox(height:9), _Field(title,'عنوان'), const SizedBox(height:9), _Field(slug,'شناسه انگلیسی',ltr:true),
-        const SizedBox(height:9), _Field(desc,'توضیحات',lines:2), const SizedBox(height:9), _Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
+        const SizedBox(height:9), _Field(desc,'توضیحات',lines:2), const SizedBox(height:9),
+        _catalogIconField(iconKey, () async { final picked = await _chooseCatalogIcon(c, iconKey); if (picked != null) setD(() => iconKey = picked); }),
+        const SizedBox(height:9), _Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
         SwitchListTile(value:published,onChanged:(v)=>setD(()=>published=v),title:const Text('انتشار در اپ')),
       ]))),
       actions:[TextButton(onPressed:()=>Navigator.pop(dc,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(dc,true),child:const Text('ذخیره'))],
     )));
     if(ok==true){
       try{
-        final data={'category_id':category,'title':title.text.trim(),'slug':slug.text.trim(),'description':desc.text.trim(),'display_order':int.tryParse(order.text)??0,'is_published':published};
+        final data={'category_id':category,'title':title.text.trim(),'slug':slug.text.trim(),'description':desc.text.trim(),'icon_key':iconKey,'display_order':int.tryParse(order.text)??0,'is_published':published};
         if(row==null){await Supabase.instance.client.from('subcategories').insert(data);}else{await Supabase.instance.client.from('subcategories').update(data).eq('id',row['id']);}
         await refresh();
       }catch(e){message(_error(e),true);}
@@ -395,6 +485,7 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
     final desc=TextEditingController(text:row?['description']?.toString()??'');
     final order=TextEditingController(text:(row?['display_order']??0).toString());
     final duration=TextEditingController();
+    var iconKey=row?['icon_key']?.toString();
     var category=(row?['category_id']??categories.first['id']).toString();
     var subcategory=row?['subcategory_id']?.toString();
     var type=row?['content_type']?.toString()??'quote';
@@ -414,6 +505,7 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
           const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:category,decoration:const InputDecoration(labelText:'دسته'),items:categories.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString()))).toList(),onChanged:(v){if(v!=null)setD((){category=v;subcategory=null;});}),
           const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:subcategory,decoration:const InputDecoration(labelText:'موضوع (اختیاری)'),items:[const DropdownMenuItem<String>(value:null,child:Text('بدون موضوع')),...filtered.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString())))],onChanged:(v)=>setD(()=>subcategory=v)),
           const SizedBox(height:9),_Field(body,'متن / توضیحات',lines:4),const SizedBox(height:9),_Field(desc,'توضیحات کوتاه',lines:2),
+          const SizedBox(height:9),_catalogIconField(iconKey, () async { final picked = await _chooseCatalogIcon(c, iconKey); if (picked != null) setD(() => iconKey = picked); }),
           const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:access,decoration:const InputDecoration(labelText:'سطح دسترسی'),items:const[DropdownMenuItem(value:'free',child:Text('رایگان')),DropdownMenuItem(value:'paid',child:Text('پولی'))],onChanged:(v){if(v!=null)setD(()=>access=v);}),
           const SizedBox(height:9),_Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
           if(type=='audio')...[
@@ -428,7 +520,7 @@ class _CatalogPageState extends State<CatalogPage> with SingleTickerProviderStat
     if(ok==true){
       try{
         final db=Supabase.instance.client;
-        final data={'title':title.text.trim(),'legacy_key':legacy.text.trim().isEmpty?null:legacy.text.trim(),'content_type':type,'category_id':category,'subcategory_id':subcategory,'body':body.text.trim(),'description':desc.text.trim(),'access_level':access,'display_order':int.tryParse(order.text)??0,'is_published':published};
+        final data={'title':title.text.trim(),'legacy_key':legacy.text.trim().isEmpty?null:legacy.text.trim(),'content_type':type,'category_id':category,'subcategory_id':subcategory,'body':body.text.trim(),'description':desc.text.trim(),'icon_key':iconKey,'access_level':access,'display_order':int.tryParse(order.text)??0,'is_published':published};
         String id;
         if(row==null){final result=await db.from('content_items').insert(data).select('id').single();id=result['id'].toString();}
         else{await db.from('content_items').update(data).eq('id',row['id']);id=row['id'].toString();}
