@@ -2,7 +2,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:audio_meta/audio_meta.dart';
-import 'package:dio/dio.dart';
 import 'package:hertzhound/hertzhound.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
