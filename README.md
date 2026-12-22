@@ -22,7 +22,7 @@ flutter run -d chrome --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.c
 Never put a Supabase service-role or secret key in this application.
 
 ## Required database setup
-The app expects the existing `private.user_roles` table and `private.is_admin()` function. It also expects admin-only SELECT policies and the public `admin_is_current_user()` RPC.
+The app expects the existing `private.user_roles` table and `private.is_admin()` function. It also expects admin-only SELECT policies plus the public `admin_is_current_user()` and `admin_list_users()` RPCs.
 
 1. In the **mita_motivate** repository, create a migration using `supabase migration new admin_dashboard_access`.
 2. Copy [docs/admin-access-migration.sql](docs/admin-access-migration.sql) into the generated migration file.
