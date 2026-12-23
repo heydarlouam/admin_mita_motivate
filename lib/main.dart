@@ -639,7 +639,7 @@ class _EngagementAnalyticsPageState extends State<EngagementAnalyticsPage> {
                       for (var i = 0; i < topItems.length; i++)
                         _RowItem(
                           title: (i + 1).toString() + '. ' + (topItems[i]['title']?.toString() ?? 'بدون عنوان'),
-                          subtitle: _type(topItems[i]['content_type']) + ' · کاربران فعال: ' + (topItems[i]['active_users'] ?? 0).toString(),
+                          subtitle: _type(topItems[i]['content_type']) + ' · کاربران فعال: ' + (topItems[i]['active_users'] ?? 0).toString() + ' · اعلان بسته‌شده: ' + (topItems[i]['dismissed_events'] ?? 0).toString(),
                           status: (topItems[i]['events'] ?? 0).toString() + ' تعامل',
                         ),
                   ],
