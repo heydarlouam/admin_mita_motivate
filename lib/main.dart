@@ -606,7 +606,7 @@ class _EngagementAnalyticsPageState extends State<EngagementAnalyticsPage> {
                                 ]),
                                 const SizedBox(height: 5),
                                 LinearProgressIndicator(
-                                  value: maxDaily == 0 ? 0 : (((row['events'] as num?)?.toDouble() ?? 0) / maxDaily).clamp(0, 1),
+                                  value: maxDaily == 0 ? 0 : (((row['events'] as num?)?.toDouble() ?? 0) / maxDaily).clamp(0, 1).toDouble(),
                                   minHeight: 7,
                                 ),
                               ],
