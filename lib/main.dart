@@ -472,7 +472,7 @@ class _EngagementAnalyticsPageState extends State<EngagementAnalyticsPage> {
           ('کل رویدادها', data['total_events'] ?? 0, Icons.bolt_outlined, const Color(0xFF6657D9)),
           ('کاربران فعال', data['active_users'] ?? 0, Icons.people_alt_outlined, const Color(0xFF4387D8)),
           ('آیتم‌های یکتا', data['unique_items'] ?? 0, Icons.library_books_outlined, const Color(0xFF1E9B83)),
-          ('بازکردن محتوا', data['opened'] ?? 0, Icons.open_in_new_rounded, const Color(0xFFE69A35)),
+          ('بازشدن اعلان/محتوا', data['opened'] ?? 0, Icons.open_in_new_rounded, const Color(0xFFE69A35)),
           ('خواندم', data['read'] ?? 0, Icons.mark_email_read_outlined, const Color(0xFF4387D8)),
           ('بستن اعلان', data['dismissed'] ?? 0, Icons.notifications_off_outlined, const Color(0xFF68758C)),
           ('تکمیل صوت', data['audio_completed'] ?? 0, Icons.headphones_outlined, const Color(0xFF1E9B83)),
