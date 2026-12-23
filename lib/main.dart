@@ -431,7 +431,7 @@ class _EngagementAnalyticsPageState extends State<EngagementAnalyticsPage> {
   String _eventLabel(String? type) => switch (type) {
     'notification_scheduled' => 'فعال‌سازی یادآوری',
     'notification_opened' => 'بازشدن از اعلان',
-    'notification_dismissed' => 'بستن اعلان',
+    'notification_dismissed' => 'دکمه بستن اعلان',
     'notification_marked_read' => 'علامت‌گذاری خوانده‌شده',
     'item_opened' => 'بازکردن محتوا',
     'item_viewed' => 'مشاهده محتوا',
@@ -474,7 +474,7 @@ class _EngagementAnalyticsPageState extends State<EngagementAnalyticsPage> {
           ('آیتم‌های یکتا', data['unique_items'] ?? 0, Icons.library_books_outlined, const Color(0xFF1E9B83)),
           ('بازشدن اعلان/محتوا', data['opened'] ?? 0, Icons.open_in_new_rounded, const Color(0xFFE69A35)),
           ('خواندم', data['read'] ?? 0, Icons.mark_email_read_outlined, const Color(0xFF4387D8)),
-          ('بستن اعلان', data['dismissed'] ?? 0, Icons.notifications_off_outlined, const Color(0xFF68758C)),
+          ('دکمه بستن اعلان', data['dismissed'] ?? 0, Icons.notifications_off_outlined, const Color(0xFF68758C)),
           ('تکمیل صوت', data['audio_completed'] ?? 0, Icons.headphones_outlined, const Color(0xFF1E9B83)),
           ('فعال‌سازی یادآوری', data['reminders_scheduled'] ?? 0, Icons.notifications_active_outlined, const Color(0xFFB05AC7)),
         ];
@@ -639,7 +639,7 @@ class _EngagementAnalyticsPageState extends State<EngagementAnalyticsPage> {
                       for (var i = 0; i < topItems.length; i++)
                         _RowItem(
                           title: (i + 1).toString() + '. ' + (topItems[i]['title']?.toString() ?? 'بدون عنوان'),
-                          subtitle: _type(topItems[i]['content_type']) + ' · کاربران فعال: ' + (topItems[i]['active_users'] ?? 0).toString() + ' · اعلان بسته‌شده: ' + (topItems[i]['dismissed_events'] ?? 0).toString(),
+                          subtitle: _type(topItems[i]['content_type']) + ' · کاربران فعال: ' + (topItems[i]['active_users'] ?? 0).toString() + ' · دکمه بستن: ' + (topItems[i]['dismissed_events'] ?? 0).toString(),
                           status: (topItems[i]['events'] ?? 0).toString() + ' تعامل',
                         ),
                   ],
