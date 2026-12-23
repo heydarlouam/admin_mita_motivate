@@ -647,7 +647,7 @@ class _EngagementAnalyticsPageState extends State<EngagementAnalyticsPage> {
               ),
             ),
             const SizedBox(height: 12),
-            const Text('تعامل‌های «بستن اعلان» جداگانه گزارش می‌شوند و به‌عنوان نپسندیدن محتوا تفسیر نمی‌شوند.',
+            const Text('تعامل‌های «دکمه بستن اعلان» جداگانه گزارش می‌شوند و به‌عنوان نپسندیدن محتوا تفسیر نمی‌شوند.',
               style: TextStyle(fontSize: 11, color: Color(0xFF777D8E))),
           ],
         );
