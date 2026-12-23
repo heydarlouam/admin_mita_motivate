@@ -154,9 +154,9 @@ class AdminShell extends StatefulWidget {
 }
 class _AdminShellState extends State<AdminShell> {
   int index = 0;
-  final titles = const ['نمای کلی', 'مدیریت محتوا', 'بسته‌ها و اشتراک‌ها', 'کاربران', 'سفارش‌ها', 'اشتراک‌های فعال', 'تراکنش‌ها'];
-  final icons = const [Icons.dashboard_outlined, Icons.library_books_outlined, Icons.inventory_2_outlined, Icons.people_alt_outlined, Icons.receipt_long_outlined, Icons.workspace_premium_outlined, Icons.payments_outlined];
-  final pages = const [OverviewPage(), CatalogPage(), ProductsPage(), UsersPage(), OrdersPage(), SubscriptionsPage(), TransactionsPage()];
+  final titles = const ['نمای کلی', 'تعاملات محتوا', 'مدیریت محتوا', 'بسته‌ها و اشتراک‌ها', 'کاربران', 'سفارش‌ها', 'اشتراک‌های فعال', 'تراکنش‌ها'];
+  final icons = const [Icons.dashboard_outlined, Icons.analytics_outlined, Icons.library_books_outlined, Icons.inventory_2_outlined, Icons.people_alt_outlined, Icons.receipt_long_outlined, Icons.workspace_premium_outlined, Icons.payments_outlined];
+  final pages = const [OverviewPage(), EngagementAnalyticsPage(), CatalogPage(), ProductsPage(), UsersPage(), OrdersPage(), SubscriptionsPage(), TransactionsPage()];
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 980;
@@ -394,6 +394,267 @@ class _OverviewPageState extends State<OverviewPage> {
   }));
 }
 
+
+class EngagementAnalyticsPage extends StatefulWidget {
+  const EngagementAnalyticsPage({super.key});
+  @override
+  State<EngagementAnalyticsPage> createState() => _EngagementAnalyticsPageState();
+}
+
+class _EngagementAnalyticsPageState extends State<EngagementAnalyticsPage> {
+  int days = 30;
+  late Future<Map<String, dynamic>> future;
+
+  @override
+  void initState() {
+    super.initState();
+    future = _load();
+  }
+
+  Future<Map<String, dynamic>> _load() async {
+    final value = await Supabase.instance.client.rpc(
+      'admin_engagement_summary',
+      params: {'p_days': days},
+    );
+    if (value is Map) return Map<String, dynamic>.from(value);
+    throw const FormatException('Invalid engagement summary response.');
+  }
+
+  void _setDays(int value) {
+    if (days == value) return;
+    setState(() {
+      days = value;
+      future = _load();
+    });
+  }
+
+  String _eventLabel(String? type) => switch (type) {
+    'notification_scheduled' => 'فعال‌سازی یادآوری',
+    'notification_opened' => 'بازشدن از اعلان',
+    'notification_dismissed' => 'بستن اعلان',
+    'notification_marked_read' => 'علامت‌گذاری خوانده‌شده',
+    'item_opened' => 'بازکردن محتوا',
+    'item_viewed' => 'مشاهده محتوا',
+    'item_completed' => 'تکمیل محتوا',
+    'audio_started' => 'شروع پخش صوت',
+    'audio_completed' => 'تکمیل صوت',
+    'item_favorited' => 'افزودن به علاقه‌مندی',
+    'item_unfavorited' => 'حذف از علاقه‌مندی',
+    _ => type ?? 'تعامل دیگر',
+  };
+
+  @override
+  Widget build(BuildContext context) => _Frame(
+    child: FutureBuilder<Map<String, dynamic>>(
+      future: future,
+      builder: (context, state) {
+        if (state.connectionState != ConnectionState.done) {
+          return const Padding(
+            padding: EdgeInsets.all(60),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (state.hasError) return _Error(_error(state.error));
+        final data = state.data ?? const <String, dynamic>{};
+        final byEvent = (data['by_event'] as List? ?? const [])
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList();
+        final topItems = (data['top_items'] as List? ?? const [])
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList();
+        final daily = (data['daily'] as List? ?? const [])
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList();
+        final metrics = [
+          ('کل رویدادها', data['total_events'] ?? 0, Icons.bolt_outlined, const Color(0xFF6657D9)),
+          ('کاربران فعال', data['active_users'] ?? 0, Icons.people_alt_outlined, const Color(0xFF4387D8)),
+          ('آیتم‌های یکتا', data['unique_items'] ?? 0, Icons.library_books_outlined, const Color(0xFF1E9B83)),
+          ('بازکردن محتوا', data['opened'] ?? 0, Icons.open_in_new_rounded, const Color(0xFFE69A35)),
+          ('خواندم', data['read'] ?? 0, Icons.mark_email_read_outlined, const Color(0xFF4387D8)),
+          ('بستن اعلان', data['dismissed'] ?? 0, Icons.notifications_off_outlined, const Color(0xFF68758C)),
+          ('تکمیل صوت', data['audio_completed'] ?? 0, Icons.headphones_outlined, const Color(0xFF1E9B83)),
+          ('فعال‌سازی یادآوری', data['reminders_scheduled'] ?? 0, Icons.notifications_active_outlined, const Color(0xFFB05AC7)),
+        ];
+        final maxDaily = daily.fold<int>(0, (max, row) {
+          final count = (row['events'] as num?)?.toInt() ?? 0;
+          return count > max ? count : max;
+        });
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('تحلیل تعامل کاربران با محتوا',
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 5),
+                      const Text('گزارش آماری و تجمیعی؛ بدون نمایش تاریخچه فردی کاربران.',
+                        style: TextStyle(color: Color(0xFF777D8E))),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'به‌روزرسانی',
+                  onPressed: () => setState(() => future = _load()),
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              children: [7, 30, 90].map((value) => ChoiceChip(
+                label: Text(value.toString() + ' روز'),
+                selected: days == value,
+                onSelected: (_) => _setDays(value),
+              )).toList(),
+            ),
+            const SizedBox(height: 18),
+            LayoutBuilder(builder: (context, constraints) {
+              final columns = constraints.maxWidth > 1050 ? 4 : constraints.maxWidth > 620 ? 2 : 1;
+              return GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: columns,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: columns == 1 ? 4.5 : 2.4,
+                children: metrics.map((metric) => Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: metric.$4.withValues(alpha: .10),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(metric.$3, color: metric.$4),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(metric.$1, style: const TextStyle(fontSize: 11, color: Color(0xFF777D8E))),
+                              Text(metric.$2.toString(), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )).toList(),
+              );
+            }),
+            const SizedBox(height: 18),
+            LayoutBuilder(builder: (context, constraints) {
+              final stacked = constraints.maxWidth < 850;
+              final eventCard = _Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('تفکیک نوع تعامل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                      const SizedBox(height: 12),
+                      if (byEvent.isEmpty)
+                        const Text('هنوز رویدادی برای این بازه ثبت نشده است.', style: TextStyle(color: Color(0xFF777D8E)))
+                      else
+                        for (final row in byEvent)
+                          ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(_eventLabel(row['event_type']?.toString()), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            subtitle: Text('کاربران فعال: ' + (row['active_users'] ?? 0).toString(), style: const TextStyle(fontSize: 10)),
+                            trailing: Text((row['events'] ?? 0).toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
+                          ),
+                    ],
+                  ),
+                ),
+              );
+              final dailyCard = _Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('روند روزانه', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                      const SizedBox(height: 12),
+                      if (daily.isEmpty)
+                        const Text('داده‌ای برای نمایش وجود ندارد.', style: TextStyle(color: Color(0xFF777D8E)))
+                      else
+                        for (final row in daily)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(children: [
+                                  Expanded(child: Text(_date(row['event_date']), style: const TextStyle(fontSize: 11))),
+                                  Text((row['events'] ?? 0).toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+                                ]),
+                                const SizedBox(height: 5),
+                                LinearProgressIndicator(
+                                  value: maxDaily == 0 ? 0 : (((row['events'] as num?)?.toDouble() ?? 0) / maxDaily).clamp(0, 1),
+                                  minHeight: 7,
+                                ),
+                              ],
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              );
+              return stacked
+                ? Column(children: [eventCard, const SizedBox(height: 12), dailyCard])
+                : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: eventCard),
+                    const SizedBox(width: 12),
+                    Expanded(child: dailyCard),
+                  ]);
+            }),
+            const SizedBox(height: 18),
+            _Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('محتواهای پرتفاعل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                    const SizedBox(height: 10),
+                    if (topItems.isEmpty)
+                      const Text('هنوز محتوایی برای رتبه‌بندی وجود ندارد.', style: TextStyle(color: Color(0xFF777D8E)))
+                    else
+                      for (var i = 0; i < topItems.length; i++)
+                        _RowItem(
+                          title: (i + 1).toString() + '. ' + (topItems[i]['title']?.toString() ?? 'بدون عنوان'),
+                          subtitle: _type(topItems[i]['content_type']) + ' · کاربران فعال: ' + (topItems[i]['active_users'] ?? 0).toString(),
+                          status: (topItems[i]['events'] ?? 0).toString() + ' تعامل',
+                        ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('تعامل‌های «بستن اعلان» جداگانه گزارش می‌شوند و به‌عنوان نپسندیدن محتوا تفسیر نمی‌شوند.',
+              style: TextStyle(fontSize: 11, color: Color(0xFF777D8E))),
+          ],
+        );
+      },
+    ),
+  );
+}
 
 class _AudioDurationInfo {
   final Duration duration;
