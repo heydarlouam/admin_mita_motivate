@@ -49,6 +49,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.13.1"
+  audio_meta:
+    dependency: "direct main"
+    description:
+      name: audio_meta
+      sha256: a0bcd8d335eb723ce3868ba986ee8ef8aa787b5192239de677b2b4bb29dd6c49
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.1"
   boolean_selector:
     dependency: transitive
     description:
@@ -216,6 +224,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.0"
+  hertzhound:
+    dependency: "direct main"
+    description:
+      name: hertzhound
+      sha256: "2aab1466be76afb70636553552ba7f3d2792678fae56a780dac21ddfcf990b48"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0"
   http:
     dependency: transitive
     description:
