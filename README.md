@@ -6,6 +6,7 @@ Flutter Web administration console for the Mita Motivate application.
 - Supabase email/password sign-in with a database-backed administrator role gate.
 - Responsive Persian RTL dashboard.
 - Overview metrics for users, categories, content, products, orders and active subscriptions.
+- Aggregate engagement analytics for notification actions, content opens, read acknowledgements, audio completion, reminders and top-performing content; supports 7/30/90-day ranges.
 - Category and subcategory management.
 - Content management for quotes, mantras, audio and meditation entries.
 - Upload audio files to the private `private-audio` Storage bucket and register metadata in `audio_assets`.
@@ -38,3 +39,7 @@ flutter run -d chrome
 ```
 
 The app refuses access if the admin RPC is unavailable or the signed-in user is not an administrator. This UI gate complements database RLS; it does not replace it.
+
+## Engagement analytics
+
+The **تعاملات محتوا** page calls `public.admin_engagement_summary(p_days)` (7, 30 or 90). The RPC is `SECURITY INVOKER` and reads the private daily rollup table under RLS. It returns aggregate event counts, active-user counts, daily trends and top content only; it does not expose individual user event histories. The rollup trigger and RPC are installed by the `20261223104206_add_admin_engagement_rollups` migration in the main `mita_motivate` repository. Do not add an admin SELECT policy to `public.user_item_events`.
