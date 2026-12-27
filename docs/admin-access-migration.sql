@@ -1,5 +1,6 @@
--- Run this as a new Supabase migration in the mita_motivate app repository.
--- It does not grant anyone the admin role. Role assignment is a separate owner action.
+-- Reference migration for the current Mita Admin Console schema.
+-- Run as a migration only when the equivalent admin access objects are not
+-- already installed. This script does not grant anyone the admin role.
 
 create or replace function public.admin_is_current_user()
 returns boolean
@@ -14,7 +15,8 @@ $$;
 revoke all on function public.admin_is_current_user() from public, anon;
 grant execute on function public.admin_is_current_user() to authenticated;
 
--- Admin-only SELECT access. Existing owner/public policies remain in place.
+-- Admin-only SELECT access to tables that still exist in the current schema.
+-- Existing end-user policies remain in place.
 do $$
 declare
   table_name text;
@@ -25,18 +27,8 @@ begin
     'subcategories',
     'content_items',
     'audio_assets',
-    'products',
-    'product_items',
     'orders',
-    'purchases',
-    'transactions',
-    'subscriptions',
-    'user_entitlements',
-    'daily_progress',
-    'playback_history',
-    'favorites',
-    'user_content_views',
-    'user_xp_awards'
+    'purchases'
   ]
   loop
     execute format('drop policy if exists %I on public.%I', table_name || '_admin_select', table_name);
@@ -55,29 +47,12 @@ grant select on
   public.subcategories,
   public.content_items,
   public.audio_assets,
-  public.products,
-  public.product_items,
   public.orders,
-  public.purchases,
-  public.transactions,
-  public.subscriptions,
-  public.user_entitlements,
-  public.daily_progress,
-  public.playback_history,
-  public.favorites,
-  public.user_content_views,
-  public.user_xp_awards
+  public.purchases
 to authenticated;
 
--- user_content_views is a user activity table; no DELETE/TRUNCATE/etc is needed.
-revoke all on table public.user_content_views from public, anon, authenticated;
-grant select, insert, update on table public.user_content_views to authenticated;
-
--- After applying the migration, promote the intended administrator separately:
--- update private.user_roles
--- set role = 'admin'
--- where user_id = (select id from auth.users where lower(email) = lower('ADMIN_EMAIL_HERE'));
-
+-- Keep the existing RPC result shape for compatibility. The removed profile
+-- fields are returned as NULL and are not displayed by the current admin UI.
 create or replace function public.admin_list_users()
 returns table (
   user_id uuid,
@@ -100,9 +75,9 @@ as $$
     u.email,
     p.display_name,
     p.locale,
-    p.timezone,
-    p.daily_goal,
-    p.xp_total,
+    null::text as timezone,
+    null::smallint as daily_goal,
+    null::integer as xp_total,
     u.created_at,
     coalesce(r.role, 'user')
   from auth.users u
@@ -114,3 +89,8 @@ $$;
 
 revoke all on function public.admin_list_users() from public, anon;
 grant execute on function public.admin_list_users() to authenticated;
+
+-- After the migration, promote the intended administrator separately:
+-- update private.user_roles
+-- set role = 'admin'
+-- where user_id = (select id from auth.users where lower(email) = lower('ADMIN_EMAIL_HERE'));
