@@ -154,9 +154,9 @@ class AdminShell extends StatefulWidget {
 }
 class _AdminShellState extends State<AdminShell> {
   int index = 0;
-  final titles = const ['نمای کلی', 'تعاملات محتوا', 'مدیریت محتوا', 'بسته‌ها و اشتراک‌ها', 'کاربران', 'سفارش‌ها', 'اشتراک‌های فعال', 'تراکنش‌ها'];
-  final icons = const [Icons.dashboard_outlined, Icons.analytics_outlined, Icons.library_books_outlined, Icons.inventory_2_outlined, Icons.people_alt_outlined, Icons.receipt_long_outlined, Icons.workspace_premium_outlined, Icons.payments_outlined];
-  final pages = const [OverviewPage(), EngagementAnalyticsPage(), CatalogPage(), ProductsPage(), UsersPage(), OrdersPage(), SubscriptionsPage(), TransactionsPage()];
+  final titles = const ['نمای کلی', 'گزارش تعاملات', 'مدیریت محتوا', 'کاربران', 'سفارش‌ها', 'خریدهای Myket'];
+  final icons = const [Icons.dashboard_outlined, Icons.analytics_outlined, Icons.library_books_outlined, Icons.people_alt_outlined, Icons.receipt_long_outlined, Icons.shopping_bag_outlined];
+  final pages = const [OverviewPage(), EngagementAnalyticsPage(), CatalogPage(), UsersPage(), OrdersPage(), PurchasesPage()];
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 980;
@@ -351,10 +351,12 @@ class _OverviewPageState extends State<OverviewPage> {
   Future<List<int>> load() async {
     final db = Supabase.instance.client;
     final r = await Future.wait([
-      db.from('profiles').select('id'), db.from('categories').select('id'),
-      db.from('subcategories').select('id'), db.from('content_items').select('id'),
-      db.from('products').select('id'), db.from('orders').select('id'),
-      db.from('subscriptions').select('id').eq('status', 'active'),
+      db.from('profiles').select('id'),
+      db.from('categories').select('id'),
+      db.from('subcategories').select('id'),
+      db.from('content_items').select('id'),
+      db.from('orders').select('id'),
+      db.from('purchases').select('id'),
     ]);
     return r.map((x) => (x as List).length).toList();
   }
@@ -368,9 +370,8 @@ class _OverviewPageState extends State<OverviewPage> {
       ('دسته‌ها', v[1], Icons.category_outlined, const Color(0xFF4387D8)),
       ('موضوع‌ها', v[2], Icons.account_tree_outlined, const Color(0xFF68758C)),
       ('محتوا', v[3], Icons.library_books_outlined, const Color(0xFF1E9B83)),
-      ('محصولات', v[4], Icons.inventory_2_outlined, const Color(0xFFE69A35)),
-      ('سفارش‌ها', v[5], Icons.receipt_long_outlined, const Color(0xFF4387D8)),
-      ('اشتراک فعال', v[6], Icons.workspace_premium_outlined, const Color(0xFFB05AC7)),
+      ('سفارش‌ها', v[4], Icons.receipt_long_outlined, const Color(0xFFE69A35)),
+      ('خریدهای ثبت‌شده', v[5], Icons.shopping_bag_outlined, const Color(0xFFB05AC7)),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('سلام، مدیر Mita 👋', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)),
@@ -387,273 +388,37 @@ class _OverviewPageState extends State<OverviewPage> {
       const _Card(child: Padding(padding: EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('ماژول‌های مدیریتی', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
         ListTile(leading: Icon(Icons.library_books_outlined), title: Text('کتابخانه محتوا'), subtitle: Text('دسته‌بندی، موضوع، متن، مانترا و فایل صوتی')),
-        ListTile(leading: Icon(Icons.inventory_2_outlined), title: Text('محصولات'), subtitle: Text('تعریف بسته و اتصال محتوا به محصول')),
-        ListTile(leading: Icon(Icons.receipt_long_outlined), title: Text('سفارش‌ها و اشتراک‌ها'), subtitle: Text('مشاهده وضعیت خریدهای Myket')),
+        ListTile(leading: Icon(Icons.account_tree_outlined), title: Text('موضوع‌ها و دسترسی'), subtitle: Text('تعیین رایگان یا پولی بودن موضوع و شناسه فروش Myket')),
+        ListTile(leading: Icon(Icons.receipt_long_outlined), title: Text('سفارش‌ها و خریدها'), subtitle: Text('مشاهده وضعیت سفارش و تأیید خرید Myket')),
       ]))),
     ]);
   }));
 }
 
 
-class EngagementAnalyticsPage extends StatefulWidget {
+class EngagementAnalyticsPage extends StatelessWidget {
   const EngagementAnalyticsPage({super.key});
   @override
-  State<EngagementAnalyticsPage> createState() => _EngagementAnalyticsPageState();
-}
-
-class _EngagementAnalyticsPageState extends State<EngagementAnalyticsPage> {
-  int days = 30;
-  late Future<Map<String, dynamic>> future;
-
-  @override
-  void initState() {
-    super.initState();
-    future = _load();
-  }
-
-  Future<Map<String, dynamic>> _load() async {
-    final value = await Supabase.instance.client.rpc(
-      'admin_engagement_summary',
-      params: {'p_days': days},
-    );
-    if (value is Map) return Map<String, dynamic>.from(value);
-    throw const FormatException('Invalid engagement summary response.');
-  }
-
-  void _setDays(int value) {
-    if (days == value) return;
-    setState(() {
-      days = value;
-      future = _load();
-    });
-  }
-
-  String _eventLabel(String? type) => switch (type) {
-    'notification_scheduled' => 'فعال‌سازی یادآوری',
-    'notification_opened' => 'بازشدن از اعلان',
-    'notification_dismissed' => 'دکمه بستن اعلان',
-    'notification_marked_read' => 'علامت‌گذاری خوانده‌شده',
-    'item_opened' => 'بازکردن محتوا',
-    'item_viewed' => 'مشاهده محتوا',
-    'item_completed' => 'تکمیل محتوا',
-    'audio_started' => 'شروع پخش صوت',
-    'audio_completed' => 'تکمیل صوت',
-    'item_favorited' => 'افزودن به علاقه‌مندی',
-    'item_unfavorited' => 'حذف از علاقه‌مندی',
-    _ => type ?? 'تعامل دیگر',
-  };
-
-  @override
-  Widget build(BuildContext context) => _Frame(
-    child: FutureBuilder<Map<String, dynamic>>(
-      future: future,
-      builder: (context, state) {
-        if (state.connectionState != ConnectionState.done) {
-          return const Padding(
-            padding: EdgeInsets.all(60),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (state.hasError) return _Error(_error(state.error));
-        final data = state.data ?? const <String, dynamic>{};
-        final byEvent = (data['by_event'] as List? ?? const [])
-            .whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row))
-            .toList();
-        final topItems = (data['top_items'] as List? ?? const [])
-            .whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row))
-            .toList();
-        final daily = (data['daily'] as List? ?? const [])
-            .whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row))
-            .toList();
-        final metrics = [
-          ('کل رویدادها', data['total_events'] ?? 0, Icons.bolt_outlined, const Color(0xFF6657D9)),
-          ('کاربران فعال', data['active_users'] ?? 0, Icons.people_alt_outlined, const Color(0xFF4387D8)),
-          ('آیتم‌های یکتا', data['unique_items'] ?? 0, Icons.library_books_outlined, const Color(0xFF1E9B83)),
-          ('بازشدن اعلان/محتوا', data['opened'] ?? 0, Icons.open_in_new_rounded, const Color(0xFFE69A35)),
-          ('خواندم', data['read'] ?? 0, Icons.mark_email_read_outlined, const Color(0xFF4387D8)),
-          ('دکمه بستن اعلان', data['dismissed'] ?? 0, Icons.notifications_off_outlined, const Color(0xFF68758C)),
-          ('تکمیل صوت', data['audio_completed'] ?? 0, Icons.headphones_outlined, const Color(0xFF1E9B83)),
-          ('فعال‌سازی یادآوری', data['reminders_scheduled'] ?? 0, Icons.notifications_active_outlined, const Color(0xFFB05AC7)),
-        ];
-        final maxDaily = daily.fold<int>(0, (max, row) {
-          final count = (row['events'] as num?)?.toInt() ?? 0;
-          return count > max ? count : max;
-        });
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('تحلیل تعامل کاربران با محتوا',
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 5),
-                      const Text('گزارش آماری و تجمیعی؛ بدون نمایش تاریخچه فردی کاربران.',
-                        style: TextStyle(color: Color(0xFF777D8E))),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'به‌روزرسانی',
-                  onPressed: () => setState(() => future = _load()),
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              children: [7, 30, 90].map((value) => ChoiceChip(
-                label: Text(value.toString() + ' روز'),
-                selected: days == value,
-                onSelected: (_) => _setDays(value),
-              )).toList(),
-            ),
-            const SizedBox(height: 18),
-            LayoutBuilder(builder: (context, constraints) {
-              final columns = constraints.maxWidth > 1050 ? 4 : constraints.maxWidth > 620 ? 2 : 1;
-              return GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: columns,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: columns == 1 ? 4.5 : 2.4,
-                children: metrics.map((metric) => Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: metric.$4.withValues(alpha: .10),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(metric.$3, color: metric.$4),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(metric.$1, style: const TextStyle(fontSize: 11, color: Color(0xFF777D8E))),
-                              Text(metric.$2.toString(), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )).toList(),
-              );
-            }),
-            const SizedBox(height: 18),
-            LayoutBuilder(builder: (context, constraints) {
-              final stacked = constraints.maxWidth < 850;
-              final eventCard = _Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('تفکیک نوع تعامل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                      const SizedBox(height: 12),
-                      if (byEvent.isEmpty)
-                        const Text('هنوز رویدادی برای این بازه ثبت نشده است.', style: TextStyle(color: Color(0xFF777D8E)))
-                      else
-                        for (final row in byEvent)
-                          ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(_eventLabel(row['event_type']?.toString()), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                            subtitle: Text('کاربران فعال: ' + (row['active_users'] ?? 0).toString(), style: const TextStyle(fontSize: 10)),
-                            trailing: Text((row['events'] ?? 0).toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
-                          ),
-                    ],
-                  ),
-                ),
-              );
-              final dailyCard = _Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('روند روزانه', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                      const SizedBox(height: 12),
-                      if (daily.isEmpty)
-                        const Text('داده‌ای برای نمایش وجود ندارد.', style: TextStyle(color: Color(0xFF777D8E)))
-                      else
-                        for (final row in daily)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(children: [
-                                  Expanded(child: Text(_date(row['event_date']), style: const TextStyle(fontSize: 11))),
-                                  Text((row['events'] ?? 0).toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
-                                ]),
-                                const SizedBox(height: 5),
-                                LinearProgressIndicator(
-                                  value: maxDaily == 0 ? 0 : (((row['events'] as num?)?.toDouble() ?? 0) / maxDaily).clamp(0, 1).toDouble(),
-                                  minHeight: 7,
-                                ),
-                              ],
-                            ),
-                          ),
-                    ],
-                  ),
-                ),
-              );
-              return stacked
-                ? Column(children: [eventCard, const SizedBox(height: 12), dailyCard])
-                : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(child: eventCard),
-                    const SizedBox(width: 12),
-                    Expanded(child: dailyCard),
-                  ]);
-            }),
-            const SizedBox(height: 18),
-            _Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('محتواهای پرتفاعل', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                    const SizedBox(height: 10),
-                    if (topItems.isEmpty)
-                      const Text('هنوز محتوایی برای رتبه‌بندی وجود ندارد.', style: TextStyle(color: Color(0xFF777D8E)))
-                    else
-                      for (var i = 0; i < topItems.length; i++)
-                        _RowItem(
-                          title: (i + 1).toString() + '. ' + (topItems[i]['title']?.toString() ?? 'بدون عنوان'),
-                          subtitle: _type(topItems[i]['content_type']) + ' · کاربران فعال: ' + (topItems[i]['active_users'] ?? 0).toString() + ' · دکمه بستن: ' + (topItems[i]['dismissed_events'] ?? 0).toString(),
-                          status: (topItems[i]['events'] ?? 0).toString() + ' تعامل',
-                        ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text('تعامل‌های «دکمه بستن اعلان» جداگانه گزارش می‌شوند و به‌عنوان نپسندیدن محتوا تفسیر نمی‌شوند.',
-              style: TextStyle(fontSize: 11, color: Color(0xFF777D8E))),
-          ],
-        );
-      },
-    ),
-  );
+  Widget build(BuildContext context) => _Frame(child: _Card(child: Padding(
+    padding: const EdgeInsets.all(22),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Row(children: [
+        Icon(Icons.analytics_outlined, color: Color(0xFF6657D9), size: 28),
+        SizedBox(width: 10),
+        Expanded(child: Text('گزارش تعاملات کاربران', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
+      ]),
+      const SizedBox(height: 14),
+      const Text(
+        'در ساختار فعلی دیتابیس، رویدادهای خام ابری بازنشسته شده‌اند و جدول‌های تجمیعی تعامل فقط اطلاعات همان کاربر واردشده را از طریق RLS نمایش می‌دهند. تابع get_user_engagement_report نیز گزارش شخصی کاربر است و برای گزارش سراسری مدیر طراحی نشده است.',
+        style: TextStyle(height: 1.8),
+      ),
+      const SizedBox(height: 10),
+      const Text(
+        'برای جلوگیری از نمایش آمار ناقص یا اطلاعات حساب مدیر به‌جای آمار کل کاربران، این صفحه تا زمان ارائه یک RPC امن و مخصوص گزارش مدیریتی غیرفعال است.',
+        style: TextStyle(color: Color(0xFF777D8E), height: 1.8),
+      ),
+    ]),
+  )));
 }
 
 class _AudioDurationInfo {
@@ -774,29 +539,92 @@ class _CatalogPageState extends State<CatalogPage> {
     final slug = TextEditingController(text: row?['slug']?.toString() ?? '');
     final desc = TextEditingController(text: row?['description']?.toString() ?? '');
     final order = TextEditingController(text: (row?['display_order'] ?? 0).toString());
+    final sku = TextEditingController(text: row?['sku']?.toString() ?? '');
+    final priceDisplay = TextEditingController(text: row?['price_display']?.toString() ?? '');
+    final currency = TextEditingController(text: row?['currency']?.toString() ?? 'IRR');
     var iconKey = row?['icon_key']?.toString();
     var category = (row?['category_id'] ?? categories.first['id']).toString();
+    var accessLevel = row?['access_level']?.toString() ?? 'free';
     var published = row?['is_published'] == true;
     final ok = await showDialog<bool>(context: context, builder: (dc) => StatefulBuilder(builder: (c,setD) => AlertDialog(
       title: Text(row == null ? 'موضوع جدید' : 'ویرایش موضوع'),
-      content: SizedBox(width:470, child: SingleChildScrollView(child: Column(mainAxisSize:MainAxisSize.min, children:[
-        DropdownButtonFormField<String>(initialValue:category, decoration:const InputDecoration(labelText:'دسته'), items:categories.map((x)=>DropdownMenuItem(value:x['id'].toString(),child:Text(x['title'].toString()))).toList(), onChanged:(v){if(v!=null)setD(()=>category=v);}),
-        const SizedBox(height:9), _Field(title,'عنوان'), const SizedBox(height:9), _Field(slug,'شناسه انگلیسی',ltr:true),
-        const SizedBox(height:9), _Field(desc,'توضیحات',lines:2), const SizedBox(height:9),
-        _catalogIconField(iconKey, () async { final picked = await _chooseCatalogIcon(c, iconKey); if (picked != null) setD(() => iconKey = picked == '__clear__' ? null : picked); }),
-        const SizedBox(height:9), _Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
-        SwitchListTile(value:published,onChanged:(v)=>setD(()=>published=v),title:const Text('انتشار در اپ')),
+      content: SizedBox(width: 470, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<String>(
+          initialValue: category,
+          decoration: const InputDecoration(labelText: 'دسته'),
+          items: categories.map((x) => DropdownMenuItem(value: x['id'].toString(), child: Text(x['title'].toString()))).toList(),
+          onChanged: (v) { if (v != null) setD(() => category = v); },
+        ),
+        const SizedBox(height: 9),
+        _Field(title, 'عنوان'),
+        const SizedBox(height: 9),
+        _Field(slug, 'شناسه انگلیسی', ltr: true),
+        const SizedBox(height: 9),
+        _Field(desc, 'توضیحات', lines: 2),
+        const SizedBox(height: 9),
+        _catalogIconField(iconKey, () async {
+          final picked = await _chooseCatalogIcon(c, iconKey);
+          if (picked != null) setD(() => iconKey = picked == '__clear__' ? null : picked);
+        }),
+        const SizedBox(height: 9),
+        DropdownButtonFormField<String>(
+          initialValue: accessLevel,
+          decoration: const InputDecoration(labelText: 'سطح دسترسی موضوع'),
+          items: const [
+            DropdownMenuItem(value: 'free', child: Text('رایگان')),
+            DropdownMenuItem(value: 'paid', child: Text('پولی / نیازمند خرید')),
+          ],
+          onChanged: (v) { if (v != null) setD(() => accessLevel = v); },
+        ),
+        if (accessLevel == 'paid') ...[
+          const SizedBox(height: 9),
+          _Field(sku, 'SKU خرید Myket', ltr: true),
+          const SizedBox(height: 9),
+          _Field(priceDisplay, 'قیمت نمایشی'),
+          const SizedBox(height: 9),
+          _Field(currency, 'واحد پول', ltr: true),
+        ],
+        const SizedBox(height: 9),
+        _Field(order, 'ترتیب نمایش', ltr: true, keyboard: TextInputType.number),
+        SwitchListTile(value: published, onChanged: (v) => setD(() => published = v), title: const Text('انتشار در اپ')),
       ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(dc,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(dc,true),child:const Text('ذخیره'))],
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(dc, true), child: const Text('ذخیره')),
+      ],
     )));
-    if(ok==true){
-      try{
-        final data={'category_id':category,'title':title.text.trim(),'slug':slug.text.trim(),'description':desc.text.trim(),'icon_key':iconKey,'display_order':int.tryParse(order.text)??0,'is_published':published};
-        if(row==null){await Supabase.instance.client.from('subcategories').insert(data);}else{await Supabase.instance.client.from('subcategories').update(data).eq('id',row['id']);}
+    if (ok == true) {
+      try {
+        final data = {
+          'category_id': category,
+          'title': title.text.trim(),
+          'slug': slug.text.trim(),
+          'description': desc.text.trim(),
+          'icon_key': iconKey,
+          'display_order': int.tryParse(order.text) ?? 0,
+          'is_published': published,
+          'access_level': accessLevel,
+          'sku': accessLevel == 'paid' && sku.text.trim().isNotEmpty ? sku.text.trim() : null,
+          'price_display': accessLevel == 'paid' && priceDisplay.text.trim().isNotEmpty ? priceDisplay.text.trim() : null,
+          'currency': accessLevel == 'paid' && currency.text.trim().isNotEmpty ? currency.text.trim().toUpperCase() : null,
+        };
+        if (row == null) {
+          await Supabase.instance.client.from('subcategories').insert(data);
+        } else {
+          await Supabase.instance.client.from('subcategories').update(data).eq('id', row['id']);
+        }
         await refresh();
-      }catch(e){message(_error(e),true);}
+      } catch (e) {
+        message(_error(e), true);
+      }
     }
-    title.dispose();slug.dispose();desc.dispose();order.dispose();
+    title.dispose();
+    slug.dispose();
+    desc.dispose();
+    order.dispose();
+    sku.dispose();
+    priceDisplay.dispose();
+    currency.dispose();
   }
   Future<void> editContent([Map<String,dynamic>? row]) async {
     if (categories.isEmpty) return;
@@ -824,7 +652,6 @@ class _CatalogPageState extends State<CatalogPage> {
     var category = (row?['category_id'] ?? categories.first['id']).toString();
     var subcategory = row?['subcategory_id']?.toString();
     var type = row?['content_type']?.toString() ?? 'quote';
-    var access = row?['access_level']?.toString() ?? 'free';
     var published = row?['is_published'] == true;
     PlatformFile? audio;
 
@@ -895,16 +722,6 @@ class _CatalogPageState extends State<CatalogPage> {
                   final picked = await _chooseCatalogIcon(c, iconKey);
                   if (picked != null) setD(() => iconKey = picked == '__clear__' ? null : picked);
                 }),
-                const SizedBox(height: 9),
-                DropdownButtonFormField<String>(
-                  initialValue: access,
-                  decoration: const InputDecoration(labelText: 'سطح دسترسی'),
-                  items: const [
-                    DropdownMenuItem(value: 'free', child: Text('رایگان')),
-                    DropdownMenuItem(value: 'paid', child: Text('پولی')),
-                  ],
-                  onChanged: (value) { if (value != null) setD(() => access = value); },
-                ),
                 const SizedBox(height: 9),
                 _Field(order, 'ترتیب نمایش', ltr: true, keyboard: TextInputType.number),
                 if (audioType) ...[
@@ -1044,7 +861,6 @@ class _CatalogPageState extends State<CatalogPage> {
           'body': body.text.trim(),
           'description': desc.text.trim(),
           'icon_key': iconKey,
-          'access_level': access,
           'display_order': int.tryParse(order.text) ?? 0,
           'is_published': published,
         };
@@ -1269,7 +1085,7 @@ class _CatalogPageState extends State<CatalogPage> {
         if (visibleItems.isEmpty && !busy) const _Error('هنوز محتوایی در این موضوع ثبت نشده است.'),
         ...visibleItems.map((r) => _catalogTile(
           title: r['title'].toString(),
-          subtitle: _type(r['content_type']) + ' • ' + (r['access_level'] == 'paid' ? 'پولی' : 'رایگان') + ((((r['audio_assets'] as List?) ?? []).isNotEmpty) ? ' • فایل صوتی متصل' : ''),
+          subtitle: _type(r['content_type']) + ((((r['audio_assets'] as List?) ?? []).isNotEmpty) ? ' • فایل صوتی متصل' : ''),
           status: r['is_published'] == true ? 'منتشر' : 'پیش‌نویس', icon: Icons.article_outlined, iconKey: r['icon_key']?.toString(),
           open: () => editContent(r), edit: () => editContent(r), delete: () => delete('content_items', r),
         )),
@@ -1278,115 +1094,130 @@ class _CatalogPageState extends State<CatalogPage> {
   }
 }
 
-class ProductsPage extends StatefulWidget{const ProductsPage({super.key});@override State<ProductsPage> createState()=>_ProductsPageState();}
-class _ProductsPageState extends State<ProductsPage>{
-  bool busy=false;List<Map<String,dynamic>> products=[],content=[];
-  @override void initState(){super.initState();refresh();}
-  Future<void> refresh()async{
-    setState(()=>busy=true);
-    try{final db=Supabase.instance.client;final r=await Future.wait([db.from('products').select().order('display_order'),db.from('content_items').select('id,title,content_type').order('title')]);if(!mounted)return;setState((){products=(r[0] as List).cast<Map<String,dynamic>>();content=(r[1] as List).cast<Map<String,dynamic>>();});}
-    catch(e){msg(_error(e),true);}finally{if(mounted)setState(()=>busy=false);}
-  }
-  void msg(String s,[bool bad=false])=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s),backgroundColor:bad?Colors.red.shade700:null));
-  Future<void> edit([Map<String,dynamic>? row])async{
-    final sku=TextEditingController(text:row?['sku']?.toString()??'');final name=TextEditingController(text:row?['name']?.toString()??'');final desc=TextEditingController(text:row?['description']?.toString()??'');final price=TextEditingController(text:row?['price_display']?.toString()??'');final currency=TextEditingController(text:row?['currency']?.toString()??'IRR');final order=TextEditingController(text:(row?['display_order']??0).toString());
-    var type=row?['product_type']?.toString()??'bundle';var period=row?['billing_period']?.toString()??'month';var active=row?['is_active']!=false;
-    final selected=<String>{};
-    if(row!=null){try{final links=await Supabase.instance.client.from('product_items').select('content_item_id').eq('product_id',row['id']);selected.addAll((links as List).map((x)=>x['content_item_id'].toString()));}catch(_){}}
-    if (!mounted) return;
-    final ok=await showDialog<bool>(context:context,builder:(dc)=>StatefulBuilder(builder:(c,setD)=>AlertDialog(
-      title:Text(row==null?'محصول جدید':'ویرایش محصول'),
-      content:SizedBox(width:590,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        _Field(sku,'SKU',ltr:true),const SizedBox(height:9),_Field(name,'نام محصول'),const SizedBox(height:9),_Field(desc,'توضیحات',lines:2),
-        const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:type,decoration:const InputDecoration(labelText:'نوع محصول'),items:const[DropdownMenuItem(value:'bundle',child:Text('بسته محتوا')),DropdownMenuItem(value:'subscription',child:Text('اشتراک'))],onChanged:(v){if(v!=null)setD(()=>type=v);}),
-        if(type=='subscription')...[
-          const SizedBox(height:9),DropdownButtonFormField<String>(initialValue:period,decoration:const InputDecoration(labelText:'دوره پرداخت'),items:const[DropdownMenuItem(value:'month',child:Text('ماهانه')),DropdownMenuItem(value:'year',child:Text('سالانه'))],onChanged:(v){if(v!=null)setD(()=>period=v);}),
-        ],
-        const SizedBox(height:9),_Field(price,'قیمت نمایشی',ltr:true),const SizedBox(height:9),_Field(currency,'واحد پول',ltr:true),const SizedBox(height:9),_Field(order,'ترتیب نمایش',ltr:true,keyboard:TextInputType.number),
-        if(type=='bundle')...[
-          const SizedBox(height:14),const Align(alignment:Alignment.centerRight,child:Text('محتوای داخل بسته',style:TextStyle(fontWeight:FontWeight.w800))),
-          ...content.map((x)=>CheckboxListTile(dense:true,value:selected.contains(x['id'].toString()),title:Text(x['title'].toString()),subtitle:Text(_type(x['content_type'])),onChanged:(v){setD((){if(v==true){selected.add(x['id'].toString());}else{selected.remove(x['id'].toString());}});})),
-        ],
-        SwitchListTile(value:active,onChanged:(v)=>setD(()=>active=v),title:const Text('فعال برای فروش')),
-      ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(dc,false),child:const Text('انصراف')),FilledButton(onPressed:()=>Navigator.pop(dc,true),child:const Text('ذخیره محصول'))],
-    )));
-    if(ok==true){
-      try{
-        final db=Supabase.instance.client;final data={'sku':sku.text.trim(),'name':name.text.trim(),'description':desc.text.trim(),'product_type':type,'billing_period':type=='subscription'?period:null,'price_display':price.text.trim(),'currency':currency.text.trim().toUpperCase(),'display_order':int.tryParse(order.text)??0,'is_active':active};
-        String id;
-        if(row==null){final x=await db.from('products').insert(data).select('id').single();id=x['id'].toString();}else{await db.from('products').update(data).eq('id',row['id']);id=row['id'].toString();}
-        if(type=='bundle'){await db.from('product_items').delete().eq('product_id',id);if(selected.isNotEmpty)await db.from('product_items').insert(selected.map((x)=>{'product_id':id,'content_item_id':x}).toList());}
-        await refresh();
-      }catch(e){msg(_error(e),true);}
-    }
-    sku.dispose();name.dispose();desc.dispose();price.dispose();currency.dispose();order.dispose();
-  }
-  @override Widget build(BuildContext context)=>_Frame(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Row(children:[Expanded(child:Text('بسته‌ها و اشتراک‌ها',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:refresh,icon:const Icon(Icons.refresh)),FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('محصول جدید'))]),
-    if(busy)const LinearProgressIndicator(),
-    _Card(child:Column(children:products.map((p)=>_RowItem(title:p['name'].toString(),subtitle:p['sku'].toString()+' • '+(p['product_type']=='subscription'?'اشتراک '+(p['billing_period']??'').toString():'بسته محتوا')+' • '+(p['price_display']??'قیمت تعیین نشده').toString()+' '+(p['currency']??'').toString(),status:p['is_active']==true?'فعال':'غیرفعال',edit:()=>edit(p),delete:()async{final yes=await showDialog<bool>(context:context,builder:(dc)=>AlertDialog(title:const Text('حذف محصول'),content:Text('محصول «'+p['name'].toString()+'» حذف شود؟'),actions:[TextButton(onPressed:()=>Navigator.pop(dc,false),child:const Text('انصراف')),FilledButton.tonal(onPressed:()=>Navigator.pop(dc,true),child:const Text('حذف'))]));if(yes==true){try{await Supabase.instance.client.from('products').delete().eq('id',p['id']);await refresh();}catch(e){msg(_error(e),true);}}})).toList())),
-  ]));
-}
-
-class UsersPage extends StatefulWidget{const UsersPage({super.key});@override State<UsersPage> createState()=>_UsersPageState();}
-class _UsersPageState extends State<UsersPage>{
-  late Future<List<Map<String,dynamic>>> future;
-  @override void initState(){super.initState();future=load();}
-  Future<List<Map<String,dynamic>>> load()async=>(await Supabase.instance.client.rpc('admin_list_users')).cast<Map<String,dynamic>>();
-  @override Widget build(BuildContext context)=>_Frame(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Row(children:[Expanded(child:Text('کاربران',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:()=>setState(()=>future=load()),icon:const Icon(Icons.refresh))]),
-    FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());if(s.hasError)return _Error(_error(s.error));return _Card(child:Column(children:s.data!.map((u)=>_RowItem(title:u['display_name']?.toString().trim().isNotEmpty==true?u['display_name'].toString():'کاربر بدون نام',subtitle:(u['email']??'بدون ایمیل').toString()+' • XP: '+(u['xp_total']??0).toString()+' • هدف روزانه: '+(u['daily_goal']??3).toString()+' • '+(u['role']??'user').toString()+' • '+_date(u['created_at']),status:'کاربر',edit:()=>showDialog<void>(context:context,builder:(dc)=>AlertDialog(title:const Text('شناسه کاربر'),content:SelectableText(u['id'].toString()),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('بستن'))])))).toList()));}),
-  ]));
-}
-class OrdersPage extends StatefulWidget{const OrdersPage({super.key});@override State<OrdersPage> createState()=>_OrdersPageState();}
-class _OrdersPageState extends State<OrdersPage>{
-  late Future<List<Map<String,dynamic>>> future;
-  @override void initState(){super.initState();future=load();}
-  Future<List<Map<String,dynamic>>> load()async=>(await Supabase.instance.client.from('orders').select('id,user_id,product_id,store,sku,status,created_at,products(name)').order('created_at',ascending:false).limit(300)).cast<Map<String,dynamic>>();
-  @override Widget build(BuildContext context)=>_Frame(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Row(children:[Expanded(child:Text('سفارش‌ها',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:()=>setState(()=>future=load()),icon:const Icon(Icons.refresh))]),
-    FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());if(s.hasError)return _Error(_error(s.error));return _Card(child:Column(children:s.data!.map((o)=>_RowItem(title:(o['products'] as Map?)?['name']?.toString()??o['sku'].toString(),subtitle:'کاربر: '+o['user_id'].toString()+' • '+_date(o['created_at']),status:o['status'].toString(),edit:()=>showDialog<void>(context:context,builder:(dc)=>AlertDialog(title:const Text('جزئیات سفارش'),content:SelectableText('شناسه: '+o['id'].toString()+'\nکاربر: '+o['user_id'].toString()+'\nSKU: '+o['sku'].toString()+'\nفروشگاه: '+o['store'].toString()+'\nوضعیت: '+o['status'].toString()),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('بستن'))])))).toList()));}),
-  ]));
-}
-class SubscriptionsPage extends StatefulWidget{const SubscriptionsPage({super.key});@override State<SubscriptionsPage> createState()=>_SubscriptionsPageState();}
-class _SubscriptionsPageState extends State<SubscriptionsPage>{
-  late Future<List<Map<String,dynamic>>> future;
-  @override void initState(){super.initState();future=load();}
-  Future<List<Map<String,dynamic>>> load()async=>(await Supabase.instance.client.from('subscriptions').select('id,user_id,product_id,status,started_at,current_period_end,cancelled_at,products(name)').order('created_at',ascending:false).limit(300)).cast<Map<String,dynamic>>();
-  @override Widget build(BuildContext context)=>_Frame(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Row(children:[Expanded(child:Text('اشتراک‌ها',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w900))),IconButton(onPressed:()=>setState(()=>future=load()),icon:const Icon(Icons.refresh))]),
-    FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(c,s){if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());if(s.hasError)return _Error(_error(s.error));return _Card(child:Column(children:s.data!.map((x)=>_RowItem(title:(x['products'] as Map?)?['name']?.toString()??'اشتراک',subtitle:'کاربر: '+x['user_id'].toString()+' • پایان دوره: '+_date(x['current_period_end']),status:x['status'].toString(),edit:()=>showDialog<void>(context:context,builder:(dc)=>AlertDialog(title:const Text('جزئیات اشتراک'),content:SelectableText('شناسه: '+x['id'].toString()+'\nکاربر: '+x['user_id'].toString()+'\nوضعیت: '+x['status'].toString()+'\nشروع: '+x['started_at'].toString()+'\nپایان دوره: '+x['current_period_end'].toString()),actions:[TextButton(onPressed:()=>Navigator.pop(dc),child:const Text('بستن'))])))).toList()));}),
-  ]));
-}
-
-
-class TransactionsPage extends StatefulWidget {
-  const TransactionsPage({super.key});
+class UsersPage extends StatefulWidget {
+  const UsersPage({super.key});
   @override
-  State<TransactionsPage> createState() => _TransactionsPageState();
+  State<UsersPage> createState() => _UsersPageState();
 }
-class _TransactionsPageState extends State<TransactionsPage> {
+class _UsersPageState extends State<UsersPage> {
   late Future<List<Map<String,dynamic>>> future;
   @override
   void initState() { super.initState(); future = load(); }
-  Future<List<Map<String,dynamic>>> load() async => (await Supabase.instance.client.from('transactions').select('id,user_id,order_id,purchase_id,store,transaction_reference,amount,currency,status,raw_status,created_at').order('created_at',ascending:false).limit(300)).cast<Map<String,dynamic>>();
+  Future<List<Map<String,dynamic>>> load() async =>
+      (await Supabase.instance.client.rpc('admin_list_users')).cast<Map<String,dynamic>>();
   @override
   Widget build(BuildContext context) => _Frame(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Row(children: [Expanded(child: Text('تراکنش‌ها', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900))), IconButton(onPressed: () => setState(() => future = load()), icon: const Icon(Icons.refresh))]),
+    Row(children: [
+      Expanded(child: Text('کاربران', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900))),
+      IconButton(onPressed: () => setState(() => future = load()), icon: const Icon(Icons.refresh)),
+    ]),
     FutureBuilder<List<Map<String,dynamic>>>(future: future, builder: (context, state) {
       if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
       if (state.hasError) return _Error(_error(state.error));
-      return _Card(child: Column(children: state.data!.map((x) => _RowItem(
-        title: (x['transaction_reference'] ?? x['order_id'] ?? 'تراکنش').toString(),
-        subtitle: 'کاربر: ' + x['user_id'].toString() + ' • مبلغ: ' + (x['amount'] ?? '—').toString() + ' ' + (x['currency'] ?? '').toString() + ' • ' + _date(x['created_at']),
-        status: x['status'].toString(),
+      return _Card(child: Column(children: (state.data ?? []).map((user) => _RowItem(
+        title: user['display_name']?.toString().trim().isNotEmpty == true ? user['display_name'].toString() : 'کاربر بدون نام',
+        subtitle: (user['email'] ?? 'بدون ایمیل').toString() + ' • زبان: ' + (user['locale'] ?? '—').toString() + ' • ' + (user['role'] ?? 'user').toString() + ' • ' + _date(user['created_at']),
+        status: 'کاربر',
         edit: () => showDialog<void>(context: context, builder: (dc) => AlertDialog(
-          title: const Text('جزئیات تراکنش'),
-          content: SelectableText('شناسه: ' + x['id'].toString() + '\nکاربر: ' + x['user_id'].toString() + '\nسفارش: ' + x['order_id'].toString() + '\nشناسه مرجع: ' + x['transaction_reference'].toString() + '\nوضعیت: ' + x['status'].toString() + '\nوضعیت خام: ' + x['raw_status'].toString()),
+          title: const Text('شناسه کاربر'),
+          content: SelectableText(user['user_id'].toString()),
           actions: [TextButton(onPressed: () => Navigator.pop(dc), child: const Text('بستن'))],
         )),
       )).toList()));
+    }),
+  ]));
+}
+
+class OrdersPage extends StatefulWidget {
+  const OrdersPage({super.key});
+  @override
+  State<OrdersPage> createState() => _OrdersPageState();
+}
+class _OrdersPageState extends State<OrdersPage> {
+  late Future<List<Map<String,dynamic>>> future;
+  @override
+  void initState() { super.initState(); future = load(); }
+  Future<List<Map<String,dynamic>>> load() async => (await Supabase.instance.client
+      .from('orders')
+      .select('id,user_id,subcategory_id,store,sku,status,created_at,subcategories(title)')
+      .order('created_at', ascending: false)
+      .limit(300)).cast<Map<String,dynamic>>();
+  @override
+  Widget build(BuildContext context) => _Frame(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [
+      Expanded(child: Text('سفارش‌ها', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900))),
+      IconButton(onPressed: () => setState(() => future = load()), icon: const Icon(Icons.refresh)),
+    ]),
+    FutureBuilder<List<Map<String,dynamic>>>(future: future, builder: (context, state) {
+      if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (state.hasError) return _Error(_error(state.error));
+      return _Card(child: Column(children: (state.data ?? []).map((order) {
+        final subcategory = order['subcategories'] as Map?;
+        return _RowItem(
+          title: subcategory?['title']?.toString() ?? order['sku']?.toString() ?? 'سفارش',
+          subtitle: 'کاربر: ' + order['user_id'].toString() + ' • فروشگاه: ' + (order['store'] ?? '—').toString() + ' • SKU: ' + (order['sku'] ?? '—').toString() + ' • ' + _date(order['created_at']),
+          status: (order['status'] ?? '—').toString(),
+          edit: () => showDialog<void>(context: context, builder: (dc) => AlertDialog(
+            title: const Text('جزئیات سفارش'),
+            content: SelectableText('شناسه: ' + order['id'].toString() + '\\nکاربر: ' + order['user_id'].toString() + '\\nموضوع: ' + (subcategory?['title']?.toString() ?? order['subcategory_id'].toString()) + '\\nSKU: ' + order['sku'].toString() + '\\nفروشگاه: ' + order['store'].toString() + '\\nوضعیت: ' + order['status'].toString()),
+            actions: [TextButton(onPressed: () => Navigator.pop(dc), child: const Text('بستن'))],
+          )),
+        );
+      }).toList()));
+    }),
+  ]));
+}
+
+class PurchasesPage extends StatefulWidget {
+  const PurchasesPage({super.key});
+  @override
+  State<PurchasesPage> createState() => _PurchasesPageState();
+}
+class _PurchasesPageState extends State<PurchasesPage> {
+  late Future<List<Map<String,dynamic>>> future;
+  @override
+  void initState() { super.initState(); future = load(); }
+  Future<List<Map<String,dynamic>>> load() async => (await Supabase.instance.client
+      .from('purchases')
+      .select('id,user_id,order_id,subcategory_id,store,store_order_id,verification_status,verified_at,transaction_reference,amount,currency,transaction_status,raw_status,transaction_recorded_at,created_at,subcategories(title)')
+      .order('created_at', ascending: false)
+      .limit(300)).cast<Map<String,dynamic>>();
+  @override
+  Widget build(BuildContext context) => _Frame(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [
+      Expanded(child: Text('خریدهای Myket', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900))),
+      IconButton(onPressed: () => setState(() => future = load()), icon: const Icon(Icons.refresh)),
+    ]),
+    FutureBuilder<List<Map<String,dynamic>>>(future: future, builder: (context, state) {
+      if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (state.hasError) return _Error(_error(state.error));
+      return _Card(child: Column(children: (state.data ?? []).map((purchase) {
+        final subcategory = purchase['subcategories'] as Map?;
+        final amount = purchase['amount']?.toString();
+        final currency = purchase['currency']?.toString() ?? '';
+        return _RowItem(
+          title: subcategory?['title']?.toString() ?? 'خرید موضوع',
+          subtitle: 'کاربر: ' + purchase['user_id'].toString() + ' • مبلغ: ' + (amount ?? '—') + (currency.isEmpty ? '' : ' ' + currency) + ' • ' + _date(purchase['created_at']),
+          status: (purchase['verification_status'] ?? '—').toString(),
+          edit: () => showDialog<void>(context: context, builder: (dc) => AlertDialog(
+            title: const Text('جزئیات خرید Myket'),
+            content: SelectableText(
+              'شناسه خرید: ' + purchase['id'].toString() +
+              '\\nشناسه سفارش: ' + purchase['order_id'].toString() +
+              '\\nشناسه کاربر: ' + purchase['user_id'].toString() +
+              '\\nموضوع: ' + (subcategory?['title']?.toString() ?? purchase['subcategory_id'].toString()) +
+              '\\nوضعیت تأیید: ' + purchase['verification_status'].toString() +
+              '\\nزمان تأیید: ' + (purchase['verified_at']?.toString() ?? '—') +
+              '\\nوضعیت تراکنش: ' + (purchase['transaction_status']?.toString() ?? '—') +
+              '\\nوضعیت خام فروشگاه: ' + (purchase['raw_status']?.toString() ?? '—') +
+              '\\nشناسه مرجع تراکنش: ' + (purchase['transaction_reference']?.toString() ?? '—') +
+              '\\nشناسه سفارش فروشگاه: ' + (purchase['store_order_id']?.toString() ?? '—') +
+              '\\nزمان ثبت تراکنش: ' + (purchase['transaction_recorded_at']?.toString() ?? '—'),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(dc), child: const Text('بستن'))],
+          )),
+        );
+      }).toList()));
     }),
   ]));
 }
